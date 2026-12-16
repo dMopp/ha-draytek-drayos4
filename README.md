@@ -1,6 +1,6 @@
 # DrayTek Vigor for Home Assistant
 
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5?style=for-the-badge&logo=homeassistantcommunitystore&logoColor=white)](https://hacs.xyz/docs/faq/custom_repositories/)
+[![Marketplace: in the catalog](https://img.shields.io/badge/Marketplace-Catalog-41BDF5?style=for-the-badge&logo=homeassistant&logoColor=white)](https://www.home-assistant.io/integrations/marketplace/)
 [![Release](https://img.shields.io/github/v/release/skornehl/ha-draytek-vigor?style=for-the-badge&color=6366F1)](https://github.com/skornehl/ha-draytek-vigor/releases)
 [![Home Assistant 2025.6+](https://img.shields.io/badge/Home%20Assistant-2025.6%2B-18BCF2?style=for-the-badge&logo=homeassistant&logoColor=white)](https://www.home-assistant.io/)
 [![Checks](https://img.shields.io/github/actions/workflow/status/skornehl/ha-draytek-vigor/validate.yml?branch=main&style=for-the-badge&label=checks)](https://github.com/skornehl/ha-draytek-vigor/actions/workflows/validate.yml)
@@ -73,15 +73,11 @@ source: it sees the same traffic, and its own integration reports it.
 
 [![Open in Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=skornehl&repository=ha-draytek-vigor&category=integration)
 
-**Home Assistant 2026.11 and later (Marketplace):** *Settings → Marketplace →
-Add from link*, enter `skornehl/ha-draytek-vigor`, select *Add*, then open the
-repository and select *Install*. Adding from a link needs a GitHub connection.
-Once the integration is in the catalog, the Marketplace search finds it
-without this step.
+**Home Assistant 2026.11 and later (Marketplace):** *Settings → Marketplace*,
+search for `DrayTek Vigor`, open it and select *Install*.
 
-**Before 2026.11 (HACS):** HACS → ⋮ → *Custom repositories* →
-`https://github.com/skornehl/ha-draytek-vigor` (type *Integration*), install,
-restart Home Assistant.
+**Before 2026.11 (HACS):** search for `DrayTek Vigor` in HACS, install, restart
+Home Assistant.
 
 The Marketplace opens the setup right after the install. Otherwise use
 *Settings → Devices & services → Add integration → DrayTek Vigor*. The setup
