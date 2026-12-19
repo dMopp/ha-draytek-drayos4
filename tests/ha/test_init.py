@@ -1,13 +1,11 @@
 """Setup, entities, reauth after repeated login rejections, diagnostics."""
 from __future__ import annotations
 
-import asyncio
 from unittest.mock import AsyncMock, patch
 
 import pytest
 
 from homeassistant.config_entries import SOURCE_IGNORE, SOURCE_REAUTH, ConfigEntryState
-from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
@@ -15,10 +13,10 @@ from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.draytek_vigor.api import CannotConnect, InvalidAuth, VigorClient
-from custom_components.draytek_vigor.const import DOMAIN, LOGIN_REJECTIONS_BEFORE_REAUTH
-from custom_components.draytek_vigor.diagnostics import async_get_config_entry_diagnostics
-from custom_components.draytek_vigor.protocol import PORT_1G
+from custom_components.draytek_vigor165.api import CannotConnect, InvalidAuth
+from custom_components.draytek_vigor165.const import DOMAIN, LOGIN_REJECTIONS_BEFORE_REAUTH
+from custom_components.draytek_vigor165.diagnostics import async_get_config_entry_diagnostics
+from custom_components.draytek_vigor165.protocol import PORT_UP
 
 from .conftest import ENTRY_DATA, HOST, MAC, system_status
 
@@ -29,17 +27,17 @@ async def test_setup_creates_entities(hass: HomeAssistant, mock_status: AsyncMoc
     await hass.async_block_till_done()
     assert config_entry.state is ConfigEntryState.LOADED
 
-    assert hass.states.get("binary_sensor.draytek_vigor_dsl_sync").state == "on"
-    assert hass.states.get("sensor.draytek_vigor_line_status").state == "Showtime"
-    rate = hass.states.get("sensor.draytek_vigor_sync_rate_downstream")
+    assert hass.states.get("binary_sensor.draytek_vigor_165_dsl_sync").state == "on"
+    assert hass.states.get("sensor.draytek_vigor_165_line_status").state == "SHOWTIME"
+    rate = hass.states.get("sensor.draytek_vigor_165_sync_rate_downstream")
     assert rate.attributes["unit_of_measurement"] == "Mbit/s"
     assert float(rate.state) == 113.742
-    assert hass.states.get("sensor.draytek_vigor_snr_margin_downstream").state == "2.9"
-    assert hass.states.get("button.draytek_vigor_reboot_modem") is not None
+    assert hass.states.get("sensor.draytek_vigor_165_snr_margin_downstream").state == "2.9"
+    assert hass.states.get("button.draytek_vigor_165_reboot_modem") is not None
 
     # Error counters and interleave depth exist but start disabled.
     registry = er.async_get(hass)
-    for entity_id in ("sensor.draytek_vigor_loss_of_signal_near_end", "sensor.draytek_vigor_interleave_depth_downstream"):
+    for entity_id in ("sensor.draytek_vigor_165_loss_of_signal_near_end", "sensor.draytek_vigor_165_interleave_depth_downstream"):
         entry = registry.async_get(entity_id)
         assert entry is not None and entry.disabled_by is er.RegistryEntryDisabler.INTEGRATION
 
@@ -53,29 +51,25 @@ async def test_dashboard_entities(hass: HomeAssistant, mock_status: AsyncMock, c
     await hass.async_block_till_done()
     now = dt_util.utcnow()
 
-    booted = dt_util.parse_datetime(hass.states.get("sensor.draytek_vigor_last_restart").state)
+    booted = dt_util.parse_datetime(hass.states.get("sensor.draytek_vigor_165_last_restart").state)
     assert abs((now - booted).total_seconds() - 1005454) < 5
-    synced = dt_util.parse_datetime(hass.states.get("sensor.draytek_vigor_dsl_connected_since").state)
+    synced = dt_util.parse_datetime(hass.states.get("sensor.draytek_vigor_165_dsl_connected_since").state)
     assert abs((now - synced).total_seconds() - 1005303) < 5
-    assert hass.states.get("sensor.draytek_vigor_cpu_usage").state == "3"
-    assert hass.states.get("sensor.draytek_vigor_memory_usage").state == "90"
-    assert hass.states.get("binary_sensor.draytek_vigor_lan1_link").state == "on"
-    assert hass.states.get("binary_sensor.draytek_vigor_lan2_link").state == "off"
-    assert hass.states.get("sensor.draytek_vigor_lan1_speed").state == "1g"
-    assert hass.states.get("sensor.draytek_vigor_lan2_speed").state == "down"
+    assert hass.states.get("binary_sensor.draytek_vigor_165_lan1_link").state == "on"
+    assert hass.states.get("binary_sensor.draytek_vigor_165_lan2_link").state == "off"
 
     # async_get_device is deprecated from 2026.10 on; this lookup works on all
     # supported versions.
     [device] = dr.async_entries_for_config_entry(dr.async_get(hass), config_entry.entry_id)
     assert (DOMAIN, config_entry.entry_id) in device.identifiers
-    assert (device.model, device.sw_version) == ("Vigor167", "5.2.9")
+    assert (device.model, device.sw_version) == ("Vigor165", "4.2.7_MDM2")
     assert (dr.CONNECTION_NETWORK_MAC, "00:1d:aa:00:00:01") in device.connections
     assert device.configuration_url == "https://192.168.1.2"
 
     # The next poll moves "now - uptime" by a few seconds; the timestamp stays.
     await config_entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
-    assert dt_util.parse_datetime(hass.states.get("sensor.draytek_vigor_last_restart").state) == booted
+    assert dt_util.parse_datetime(hass.states.get("sensor.draytek_vigor_165_last_restart").state) == booted
 
 
 async def test_without_dashboard(
@@ -87,37 +81,35 @@ async def test_without_dashboard(
     await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
     assert config_entry.state is ConfigEntryState.LOADED
-    assert hass.states.get("binary_sensor.draytek_vigor_dsl_sync").state == "on"
-    assert hass.states.get("sensor.draytek_vigor_last_restart") is None
-    assert hass.states.get("binary_sensor.draytek_vigor_lan1_link") is None
+    assert hass.states.get("binary_sensor.draytek_vigor_165_dsl_sync").state == "on"
+    assert hass.states.get("sensor.draytek_vigor_165_last_restart") is None
+    assert hass.states.get("binary_sensor.draytek_vigor_165_lan1_link") is None
 
 
 async def test_partial_dashboard_is_unknown(
     hass: HomeAssistant, mock_status: AsyncMock, dashboard, config_entry
 ) -> None:
-    """A LED in an unknown state or a missing uptime is unknown, not unavailable."""
+    """A port missing from the dashboard or a missing uptime is unknown, not unavailable."""
     config_entry.add_to_hass(hass)
     await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
 
     status = system_status()
     status.uptime = None
-    status.ports = {"LAN1": None, "LAN2": PORT_1G}
+    status.ports = {"LAN2": PORT_UP}
     dashboard["system"] = status
     await config_entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
-    assert hass.states.get("binary_sensor.draytek_vigor_lan1_link").state == "unknown"
-    assert hass.states.get("sensor.draytek_vigor_lan1_speed").state == "unknown"
-    assert hass.states.get("binary_sensor.draytek_vigor_lan2_link").state == "on"
-    assert hass.states.get("sensor.draytek_vigor_last_restart").state == "unknown"
+    assert hass.states.get("binary_sensor.draytek_vigor_165_lan1_link").state == "unknown"
+    assert hass.states.get("binary_sensor.draytek_vigor_165_lan2_link").state == "on"
+    assert hass.states.get("sensor.draytek_vigor_165_last_restart").state == "unknown"
 
     # The dashboard gone on a later poll: its entities are unknown, the line still reports.
     dashboard["system"] = None
     await config_entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
-    assert hass.states.get("binary_sensor.draytek_vigor_lan2_link").state == "unknown"
-    assert hass.states.get("sensor.draytek_vigor_lan2_speed").state == "unknown"
-    assert hass.states.get("binary_sensor.draytek_vigor_dsl_sync").state == "on"
+    assert hass.states.get("binary_sensor.draytek_vigor_165_lan2_link").state == "unknown"
+    assert hass.states.get("binary_sensor.draytek_vigor_165_dsl_sync").state == "on"
 
 
 @pytest.mark.parametrize(
@@ -139,7 +131,7 @@ async def test_poll_errors_are_translated(
     assert coordinator.last_exception.translation_domain == DOMAIN
     assert coordinator.last_exception.translation_key == key
     assert coordinator.last_exception.translation_placeholders == {"error": str(error)}
-    assert hass.states.get("sensor.draytek_vigor_line_status").state == "unavailable"
+    assert hass.states.get("sensor.draytek_vigor_165_line_status").state == "unavailable"
 
 
 async def test_repeated_rejections_ask_for_a_password(
@@ -204,7 +196,7 @@ async def test_diagnostics_redact_login(hass: HomeAssistant, mock_status: AsyncM
     diag = await async_get_config_entry_diagnostics(hass, config_entry)
     assert diag["entry"]["password"] == "**REDACTED**"
     assert diag["entry"]["username"] == "**REDACTED**"
-    assert diag["status"]["dsl"]["status"] == "Showtime"
+    assert diag["status"]["dsl"]["status"] == "SHOWTIME"
     assert diag["status"]["system"]["mac"] == "**REDACTED**"
 
 
@@ -215,67 +207,21 @@ async def test_reboot_failure_is_translated(hass: HomeAssistant, mock_status: As
 
     with (
         patch(
-            "custom_components.draytek_vigor.api.VigorClient.async_reboot",
+            "custom_components.draytek_vigor165.api.VigorClient.async_reboot",
             new=AsyncMock(side_effect=CannotConnect("reboot not accepted (rid 2033)")),
         ),
         pytest.raises(HomeAssistantError) as err,
     ):
         await hass.services.async_call(
-            "button", "press", {"entity_id": "button.draytek_vigor_reboot_modem"}, blocking=True
+            "button", "press", {"entity_id": "button.draytek_vigor_165_reboot_modem"}, blocking=True
         )
     assert err.value.translation_domain == DOMAIN
     assert err.value.translation_key == "reboot_failed"
     assert str(err.value) == "Reboot failed: reboot not accepted (rid 2033)"
 
 
-async def _logout_after_connect(client: VigorClient, seen: list[bool]) -> None:
-    # A real request suspends while connecting; HA detaches the session in the
-    # meantime if nobody awaits the logout (aiohttp then fails with
-    # AttributeError '_timeout_ceil_threshold' and "Unclosed connection").
-    await asyncio.sleep(0)
-    seen.append(client._session.closed)
-
-
-async def test_unload_logs_out_before_the_session_is_detached(
-    hass: HomeAssistant, mock_status: AsyncMock, config_entry
-) -> None:
-    config_entry.add_to_hass(hass)
-    seen: list[bool] = []
-    with patch.object(VigorClient, "async_logout", lambda self: _logout_after_connect(self, seen)):
-        await hass.config_entries.async_setup(config_entry.entry_id)
-        await hass.async_block_till_done()
-        assert await hass.config_entries.async_unload(config_entry.entry_id)
-        await hass.async_block_till_done()
-    assert seen == [False]
-
-
-async def test_failed_setup_logs_out_before_the_session_is_detached(
-    hass: HomeAssistant, mock_status: AsyncMock, config_entry
-) -> None:
-    mock_status.side_effect = CannotConnect("timeout")
-    config_entry.add_to_hass(hass)
-
-    seen: list[bool] = []
-    with patch.object(VigorClient, "async_logout", lambda self: _logout_after_connect(self, seen)):
-        await hass.config_entries.async_setup(config_entry.entry_id)
-        await hass.async_block_till_done()
-    assert config_entry.state is ConfigEntryState.SETUP_RETRY
-    assert seen == [False]
-
-
-async def test_logout_on_shutdown(hass: HomeAssistant, mock_status: AsyncMock, config_entry) -> None:
-    """Entries are not unloaded on shutdown; the web session is still closed."""
-    config_entry.add_to_hass(hass)
-    await hass.config_entries.async_setup(config_entry.entry_id)
-    await hass.async_block_till_done()
-    with patch.object(VigorClient, "async_logout", new=AsyncMock()) as logout:
-        hass.bus.async_fire(EVENT_HOMEASSISTANT_STOP)
-        await hass.async_block_till_done()
-    logout.assert_awaited_once()
-
-
-# Entries from 1.0.x and older are keyed by host; the first successful poll
-# switches them to the modem's MAC.
+# Entries set up without the dashboard are keyed by host; the first poll
+# with the dashboard switches them to the modem's MAC.
 
 
 async def test_legacy_entry_moves_to_the_mac(hass: HomeAssistant, mock_status: AsyncMock, legacy_entry) -> None:
@@ -293,7 +239,7 @@ async def test_legacy_entry_moves_to_the_mac(hass: HomeAssistant, mock_status: A
     assert legacy_entry.data == ENTRY_DATA
     # Entities and the device hang on the entry ID: same entity, same history.
     assert registry.async_get(old.entity_id).unique_id == f"{legacy_entry.entry_id}_line_status"
-    assert hass.states.get(old.entity_id).state == "Showtime"
+    assert hass.states.get(old.entity_id).state == "SHOWTIME"
     [device] = dr.async_entries_for_config_entry(dr.async_get(hass), legacy_entry.entry_id)
     assert device.identifiers == {(DOMAIN, legacy_entry.entry_id)}
 
@@ -359,56 +305,3 @@ async def test_same_modem_twice_keeps_both_entries(
     assert config_entry.state is ConfigEntryState.LOADED
     assert (config_entry.unique_id, twin.unique_id) == (MAC, "vigor.lan")
     assert "Vigor vigor.lan and Vigor 192.168.1.2 are the same modem" in caplog.text
-
-
-def _old_rate_entity(hass: HomeAssistant, config_entry, options: dict | None) -> str:
-    """A rate sensor as an older version left it in the entity registry."""
-    registry = er.async_get(hass)
-    entity = registry.async_get_or_create(
-        "sensor",
-        DOMAIN,
-        f"{config_entry.entry_id}_rate_down",
-        config_entry=config_entry,
-        suggested_object_id="draytek_vigor_sync_rate_downstream",
-        unit_of_measurement="kbit/s",
-    )
-    for domain, values in (options or {}).items():
-        registry.async_update_entity_options(entity.entity_id, domain, values)
-    return entity.entity_id
-
-
-@pytest.mark.parametrize(
-    "options",
-    [
-        None,  # straight from 0.2.x
-        {"sensor.private": {"suggested_unit_of_measurement": "kbit/s"}},  # after 0.3.0-0.3.2
-    ],
-)
-async def test_old_rate_sensors_move_to_mbit(hass: HomeAssistant, mock_status: AsyncMock, config_entry, options) -> None:
-    config_entry.add_to_hass(hass)
-    entity_id = _old_rate_entity(hass, config_entry, options)
-    await hass.config_entries.async_setup(config_entry.entry_id)
-    await hass.async_block_till_done()
-
-    state = hass.states.get(entity_id)
-    assert state.attributes["unit_of_measurement"] == "Mbit/s"
-    assert float(state.state) == 113.742
-
-    # A second start changes nothing.
-    await hass.config_entries.async_reload(config_entry.entry_id)
-    await hass.async_block_till_done()
-    assert hass.states.get(entity_id).attributes["unit_of_measurement"] == "Mbit/s"
-
-
-async def test_unit_chosen_by_the_user_stays(hass: HomeAssistant, mock_status: AsyncMock, config_entry) -> None:
-    config_entry.add_to_hass(hass)
-    entity_id = _old_rate_entity(
-        hass,
-        config_entry,
-        {"sensor": {"unit_of_measurement": "kbit/s"}, "sensor.private": {"suggested_unit_of_measurement": "kbit/s"}},
-    )
-    await hass.config_entries.async_setup(config_entry.entry_id)
-    await hass.async_block_till_done()
-    state = hass.states.get(entity_id)
-    assert state.attributes["unit_of_measurement"] == "kbit/s"
-    assert state.state == "113742"

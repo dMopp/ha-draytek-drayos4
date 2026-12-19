@@ -1,5 +1,5 @@
-The web API protocol (request encoding, login and DSL status fields) was
-derived from draytek_exporter by Ben Kochie
-(https://github.com/SuperQ/draytek_exporter), licensed under the Apache
-License, Version 2.0. No source code was copied; the protocol was
-reimplemented in Python.
+This integration is a fork of ha-draytek-vigor by Sebastian Kornehl
+(https://github.com/skornehl/ha-draytek-vigor), licensed under the MIT
+License. The Home Assistant side (config flow, coordinator, entities,
+diagnostics, tests) comes from there. The modem client (api.py,
+protocol.py) was rewritten for the DrayOS 4.x web UI of the Vigor 165.

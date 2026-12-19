@@ -10,8 +10,8 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.draytek_vigor.const import DOMAIN
-from custom_components.draytek_vigor.protocol import PORT_1G, PORT_DOWN, DslStatus, SystemStatus
+from custom_components.draytek_vigor165.const import DOMAIN
+from custom_components.draytek_vigor165.protocol import PORT_DOWN, PORT_UP, DslStatus, SystemStatus
 
 HOST = "192.168.1.2"
 # Placeholder with a DrayTek prefix, as in the fixtures; format_mac() spelling.
@@ -26,10 +26,9 @@ def auto_enable_custom_integrations(enable_custom_integrations):
 
 def synced_status() -> DslStatus:
     return DslStatus(
-        status="Showtime",
+        status="SHOWTIME",
         mode="VDSL2",
         profile="17a",
-        annex="ANNEX B",
         dsl_version="5.12.31.0_B_A60901",
         stream={
             "Actual Rate": (113742, 46719),
@@ -43,14 +42,12 @@ def synced_status() -> DslStatus:
 
 def system_status() -> SystemStatus:
     return SystemStatus(
-        model="Vigor167",
-        firmware="5.2.9",
+        model="Vigor165",
+        firmware="4.2.7_MDM2",
         mac="00:1D:AA:00:00:01",
         uptime=1005454,
         line_uptime=1005303,
-        cpu=3,
-        memory=90,
-        ports={"LAN1": PORT_1G, "LAN2": PORT_DOWN},
+        ports={"LAN1": PORT_UP, "LAN2": PORT_DOWN},
     )
 
 
@@ -62,19 +59,16 @@ def dashboard() -> dict[str, SystemStatus | None]:
 
 @pytest.fixture
 def mock_status(dashboard) -> Generator[AsyncMock]:
-    """Patch the modem calls of the config flow (DSL only) and the coordinator (DSL + dashboard).
+    """Patch the modem call of the config flow and the coordinator.
 
-    One mock drives both, so side_effect = InvalidAuth hits the coordinator too.
+    Set side_effect on the returned mock to make the call fail.
     """
     dsl = AsyncMock(return_value=synced_status())
 
     async def get_status(_client) -> tuple[DslStatus, SystemStatus | None]:
         return await dsl(), dashboard["system"]
 
-    with (
-        patch("custom_components.draytek_vigor.api.VigorClient.async_get_dsl_status", new=dsl),
-        patch("custom_components.draytek_vigor.api.VigorClient.async_get_status", new=get_status),
-    ):
+    with patch("custom_components.draytek_vigor165.api.VigorClient.async_get_status", new=get_status):
         yield dsl
 
 
@@ -85,5 +79,5 @@ def config_entry() -> MockConfigEntry:
 
 @pytest.fixture
 def legacy_entry() -> MockConfigEntry:
-    """An entry from 1.0.x or older: keyed by host."""
+    """An entry set up without the dashboard: keyed by host."""
     return MockConfigEntry(domain=DOMAIN, unique_id=HOST, data=dict(ENTRY_DATA), title=f"Vigor {HOST}")

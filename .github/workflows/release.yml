@@ -6,7 +6,7 @@ on:
 
 jobs:
   zip:
-    name: Attach draytek_vigor.zip
+    name: Attach draytek_vigor165.zip
     runs-on: ubuntu-latest
     # Uploading a release asset needs write access to the repository contents.
     permissions:
@@ -19,31 +19,19 @@ jobs:
       # HACS and the Marketplace show the manifest version, not the tag.
       - name: Check the manifest version
         run: |
-          version=$(jq -r .version custom_components/draytek_vigor/manifest.json)
+          version=$(jq -r .version custom_components/draytek_vigor165/manifest.json)
           if [ "v$version" != "$TAG" ]; then
             echo "::error::manifest.json has version $version, the release tag is $TAG"
             exit 1
           fi
 
       # hacs.json sets zip_release: HACS and the Marketplace extract the ZIP
-      # into custom_components/draytek_vigor, so its files go in the root.
+      # into custom_components/draytek_vigor165, so its files go in the root.
       - name: Build the ZIP
-        working-directory: custom_components/draytek_vigor
-        run: zip -r -X "$RUNNER_TEMP/draytek_vigor.zip" .
+        working-directory: custom_components/draytek_vigor165
+        run: zip -r -X "$RUNNER_TEMP/draytek_vigor165.zip" .
 
       - name: Attach the ZIP to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" "$RUNNER_TEMP/draytek_vigor.zip" --clobber
-
-      # The README's support badges at the end of the notes, however the release was made.
-      - name: Add the support badges to the notes
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          notes=$(gh release view "$TAG" --json body --jq .body)
-          badges=""
-          case "$notes" in *buymeacoffee.com*) ;; *) badges=$(grep -m1 '^\[!\[Buy Me a Coffee\]' README.md) ;; esac
-          case "$notes" in *paypal.me*) ;; *) badges="${badges:+$badges }$(grep -m1 '^\[!\[PayPal\]' README.md)" ;; esac
-          [ -n "$badges" ] || exit 0
-          printf '%s\n\n%s\n' "$notes" "$badges" | gh release edit "$TAG" --notes-file -
+        run: gh release upload "$TAG" "$RUNNER_TEMP/draytek_vigor165.zip" --clobber

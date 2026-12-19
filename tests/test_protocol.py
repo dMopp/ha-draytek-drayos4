@@ -1,253 +1,221 @@
-"""Tests for custom_components/draytek_vigor/protocol.py.
+"""protocol.py against pages of a Vigor 165 (firmware 4.2.7_MDM2) - no Home Assistant needed.
 
-Loaded by file path so the tests need no Home Assistant installation (the
-package __init__ imports homeassistant). The sample response is built from the
-field names in SuperQ/draytek_exporter, not captured from a real device.
+The fixtures are real pages with invented line values, MAC and addresses.
 """
 from __future__ import annotations
 
 import base64
-import hashlib
-import importlib.util
-import json
 from pathlib import Path
-import sys
 
 import pytest
 
-_PATH = Path(__file__).parents[1] / "custom_components" / "draytek_vigor" / "protocol.py"
-_spec = importlib.util.spec_from_file_location("vigor_protocol", _PATH)
-protocol = importlib.util.module_from_spec(_spec)
-sys.modules["vigor_protocol"] = protocol
-_spec.loader.exec_module(protocol)
+from custom_components.draytek_vigor165.protocol import (
+    PORT_DOWN,
+    PORT_UP,
+    REBOOT_CURRENT,
+    TOKEN_FIELD,
+    TOKEN_LENGTH,
+    ProtocolError,
+    is_login_redirect,
+    login_form,
+    new_token,
+    page_query,
+    parse_dashboard,
+    parse_dsl_status,
+    parse_duration,
+    parse_physical_connection,
+    reboot_form,
+)
 
-SAMPLE = {
-    "rid": "0000",
-    "ct": [
-        {
-            "0MONITORING_DSL_GENERAL": [
-                {
-                    "Name": "Setting",
-                    "Status": "SHOWTIME",
-                    "Mode": "VDSL2",
-                    "Profile": "17A",
-                    "Annex": "B",
-                    "DSL_Version": "08-0C-03-04-00-07",
-                    "Stream_Table": [
-                        {"Name": "Actual Rate", "Downstream": "116797 kbps", "Upstream": "46719 kbps"},
-                        {"Name": "Attainable Rate", "Downstream": "131000 kbps", "Upstream": "50112 kbps"},
-                        {"Name": "Interleave Depth", "Downstream": "1", "Upstream": "1"},
-                        {"Name": "Actual PSD", "Downstream": "-61.4 dB", "Upstream": "-58.0 dB"},
-                        {"Name": "SNR Margin", "Downstream": "9.3 dB", "Upstream": "8 dB"},
-                    ],
-                    "End_Table": [
-                        {"Name": "Bitswap", "Near_End": "ON", "Far_End": "OFF"},
-                        {"Name": "Attenuation", "Near_End": "12.5 dB", "Far_End": "0 dB"},
-                        {"Name": "CRC", "Near_End": "17", "Far_End": "3"},
-                        {"Name": "ES", "Near_End": "4 s", "Far_End": "1 s"},
-                        {"Name": "UAS", "Near_End": "", "Far_End": "n/a"},
-                        {"Name": "HEC Errors", "Near_End": "0", "Far_End": "0"},
-                        {"Name": "LOS Failure", "Near_End": "2", "Far_End": "0"},
-                    ],
-                }
-            ]
-        }
-    ],
-}
+FIXTURES = Path(__file__).parent / "fixtures"
 
 
-@pytest.mark.parametrize("payload", [{}, {"a": 1}, {"ab": "c"}, protocol.DSL_QUERY, SAMPLE])
-def test_roundtrip(payload):
-    encoded = protocol.encode(payload)
-    assert "=" not in encoded
-    assert protocol.decode(encoded) == payload
+def _page(name: str) -> str:
+    return (FIXTURES / name).read_text(encoding="latin-1")
 
 
-def test_padding_moves_to_front():
-    raw = base64.b64encode(b'{"a":1}').decode()  # eyJhIjoxfQ==
-    assert raw.endswith("==")
-    assert protocol.encode({"a": 1}) == "2" + raw.rstrip("=")
+DSL = _page("dsl_status_showtime_fw4_2_7.html")
+PHYSICAL = _page("physical_connection_fw4_2_7.html")
+DASHBOARD = _page("dashboard_fw4_2_7.html")
+REBOOT = _page("reboot_fw4_2_7.html")
 
 
-def test_decode_rejects_garbage():
-    for body in ("", "<html>", "9abc", "1!!!!"):
-        with pytest.raises(protocol.ProtocolError):
-            protocol.decode(body)
+def test_login_form_encodes_credentials() -> None:
+    form = login_form("admin", "pä:ss", "TOKEN")
+    assert base64.b64decode(form["aa"]) == b"admin"
+    assert base64.b64decode(form["ab"]).decode() == "pä:ss"
+    assert form[TOKEN_FIELD] == "TOKEN"
 
 
-def test_decode_rejects_non_objects():
-    raw = base64.b64encode(b"[1,2]").decode()
-    with pytest.raises(protocol.ProtocolError, match="not a JSON object"):
-        protocol.decode(f"{raw.count('=')}{raw.rstrip('=')}")
+def test_new_token() -> None:
+    token = new_token()
+    assert len(token) == TOKEN_LENGTH
+    assert token.isalnum()
+    assert token != new_token()
 
 
-def test_login_hashes_password():
-    payload = protocol.login_payload("admin", "geheim")
-    entry = payload["ct"][0]
-    assert entry["Name"] == "admin"
-    assert entry["Password"] == hashlib.sha512(b"geheim").hexdigest()
-    assert "geheim" not in json.dumps(payload)
+def test_page_query() -> None:
+    assert page_query("2356", "T") == {TOKEN_FIELD: "T", "fid": "2356"}
 
 
-def test_is_ok():
-    assert protocol.is_ok({"rid": "0000"})
-    assert not protocol.is_ok({"rid": "0001"})
-    assert not protocol.is_ok({})
+@pytest.mark.parametrize(
+    ("location", "expected"), [("/weblogin.htm", True), ("/", False), ("/doc/dslstatus.sht", False)]
+)
+def test_is_login_redirect(location: str, expected: bool) -> None:
+    assert is_login_redirect(location) is expected
 
 
-def test_parse_status():
-    s = protocol.parse_dsl_status(SAMPLE)
-    assert (s.status, s.mode, s.profile, s.annex) == ("SHOWTIME", "VDSL2", "17A", "B")
-    assert s.stream["Actual Rate"] == (116797, 46719)
-    assert s.stream["SNR Margin"] == (9.3, 8)
-    assert s.stream["Actual PSD"] == (-61.4, -58)
-    assert s.end["Bitswap"] == (True, False)
-    assert s.end["CRC"] == (17, 3)
-    assert s.end["ES"] == (4, 1)
-    assert s.end["UAS"] == (None, None)
-    assert s.stream["Interleave Depth"] == (1, 1)
-    assert s.end["HEC Errors"] == (0, 0)
-    assert s.end["LOS Failure"] == (2, 0)
+def test_dsl_status_info() -> None:
+    status = parse_dsl_status(DSL)
+    assert status.status == "SHOWTIME"
+    assert status.mode == "VDSL2"
+    assert status.profile == "17A"
+    # The modem's annex code here is 2, which the web UI shows as nothing.
+    assert status.annex is None
+    assert status.dsl_version == "08-0B-02-08-01-07"
+    # ATU-C repeats "Vendor ID"; the ATU-R value is kept.
+    assert status.raw["Vendor ID"] == "00000000 00000000"
 
 
-def test_parse_skips_malformed_rows():
-    data = json.loads(json.dumps(SAMPLE))
-    setting = data["ct"][0]["0MONITORING_DSL_GENERAL"][0]
-    setting["Stream_Table"].insert(0, "garbage")
-    setting["End_Table"] = "not a table"
-    data["ct"][0]["0MONITORING_DSL_GENERAL"].insert(0, None)
-    s = protocol.parse_dsl_status(data)
-    assert s.stream["Actual Rate"] == (116797, 46719)
-    assert s.end == {}
+def test_dsl_status_stream() -> None:
+    stream = parse_dsl_status(DSL).stream
+    assert stream["Actual Rate"] == (100004, 40008)
+    assert stream["Attainable Rate"] == (116512, 46720)
+    assert stream["Interleave Depth"] == (1, 1)
+    assert stream["Path Mode"] == ("Fast", "Fast")
+    assert "Actual PSD" not in stream
 
 
-def test_parse_missing_setting():
-    with pytest.raises(protocol.ProtocolError):
-        protocol.parse_dsl_status({"rid": "0000", "ct": [{"0MONITORING_DSL_GENERAL": []}]})
-    with pytest.raises(protocol.ProtocolError):
-        protocol.parse_dsl_status({"rid": "0000"})
+def test_dsl_status_snr_margin_near_end_is_downstream() -> None:
+    status = parse_dsl_status(DSL)
+    assert status.end["SNR Margin"] == (9, 12)
+    assert status.stream["SNR Margin"] == (9, 12)
 
 
-def test_rates_are_normalised_to_kbps():
-    data = json.loads(json.dumps(SAMPLE))
-    rows = data["ct"][0]["0MONITORING_DSL_GENERAL"][0]["Stream_Table"]
-    rows[0].update(Downstream="116.8 Mbps", Upstream="46719000 bps")
-    rows[1].update(Downstream="131000", Upstream="50 furlongs")
-    s = protocol.parse_dsl_status(data)
-    assert s.stream["Actual Rate"] == (116800, 46719)
-    assert s.stream["Attainable Rate"] == (131000, None)
-    assert s.stream["SNR Margin"] == (9.3, 8)
+def test_dsl_status_end() -> None:
+    end = parse_dsl_status(DSL).end
+    assert end["Attenuation"] == (8, 5)
+    assert end["CRC"] == (3, 41)
+    assert end["ES"] == (2, 17)
+    assert end["SES"] == (1, 6)
+    assert end["UAS"] == (77, 430)
+    assert end["LOS Failure"] == (0, 0)
+    assert end["Trellis"] == (True, True)
+    assert end["Bitswap"] == (True, True)
+    assert end["ReTx"] == (1, 1)
 
 
-def test_numbers_and_options_as_json_values():
-    """A firmware that sends numbers instead of text, or another option word."""
-    data = json.loads(json.dumps(SAMPLE))
-    setting = data["ct"][0]["0MONITORING_DSL_GENERAL"][0]
-    setting["Stream_Table"][0].update(Downstream=116797, Upstream=46719.5)
-    setting["End_Table"][0].update(Near_End="AUTO", Far_End=None)
-    s = protocol.parse_dsl_status(data)
-    assert s.stream["Actual Rate"] == (116797, 46719.5)
-    assert s.end["Bitswap"] == (None, None)
-
-
-def test_real_idle_response():
-    """Captured from a Vigor 167 (DSL firmware 5.12.31.0) with no DSL line plugged in."""
-    data = json.loads((Path(__file__).parent / "fixtures" / "dsl_status_idle_fw5.json").read_text())
-    assert protocol.is_ok(data)
-    s = protocol.parse_dsl_status(data)
-    assert (s.status, s.mode, s.profile) == ("Idle", "DSL", "--")
-    assert s.dsl_version == "5.12.31.0_A_A60901"
-    assert s.stream == {} and s.end == {}
-    assert protocol.decode(protocol.encode(data)) == data
-
-
-def test_reboot_payload_forces_current_configuration():
-    record = protocol.parse_reboot_record(
-        {"rid": "0000", "ct": [{"0REBOOT": [{"Name": "Setting", "Reboot_With": "Factory Default Configuration", "Reboot_Button": ""}]}]}
+def test_dsl_status_not_synced() -> None:
+    page = DSL.replace("<td>SHOWTIME</td>", "<td>READY</td>").replace(
+        "if('3'==3)", "if(''==3)"
     )
-    payload = protocol.reboot_payload(record)
-    entry = payload["ct"][0]["0REBOOT"][0]
-    assert entry["name"] == "Setting"
-    assert entry["data"]["Reboot_With"] == "Current Configuration"
-    assert record["Reboot_With"] == "Factory Default Configuration"  # input untouched
+    status = parse_dsl_status(page)
+    assert status.status == "READY"
+    assert status.mode is None
 
 
-def test_reboot_record_missing():
-    for data in ({"rid": "0000", "ct": [{"0REBOOT": []}]}, {"rid": "0000"}, {"ct": [{"0REBOOT": ["x"]}]}):
-        with pytest.raises(protocol.ProtocolError):
-            protocol.parse_reboot_record(data)
+@pytest.mark.parametrize(
+    "page",
+    [
+        pytest.param("", id="empty"),
+        pytest.param("<html>Welcome Message</html>", id="template not filled"),
+        pytest.param(DSL.replace("<td>SHOWTIME</td>", "<td></td>"), id="no line state"),
+    ],
+)
+def test_dsl_status_garbage(page: str) -> None:
+    with pytest.raises(ProtocolError):
+        parse_dsl_status(page)
 
 
-def test_reboot_accepted():
-    # Answers seen on a Vigor 167, 2026-10-30.
-    assert protocol.is_reboot_accepted({"rid": "0006@1POP_REBOOTING"})
-    assert not protocol.is_reboot_accepted({"rid": "2033_out_op(555)_tm(1)_stm(1)_2_ip(x)"})
-    assert not protocol.is_reboot_accepted({})
-
-
-def test_logout_payload():
-    assert protocol.logout_payload("admin") == {"param": [], "ct": [{"Username": "admin"}]}
-
-
-def _fixture(name):
-    return json.loads((Path(__file__).parent / "fixtures" / name).read_text())
-
-
-def test_real_showtime_response():
-    """Captured from a Vigor 167 on a synced VDSL2 17a line, 2026-11-11."""
-    s = protocol.parse_dsl_status(_fixture("dsl_status_showtime_fw5.json"))
-    assert (s.status, s.mode, s.profile, s.annex) == ("Showtime", "VDSL2", "17a", "ANNEX B")
-    assert s.stream["Actual Rate"] == (113742, 46719)
-    assert s.stream["Attainable Rate"] == (124643, 48103)  # unit written "Kbps" here
-    assert s.stream["Interleave Depth"] == (8, 1)
-    assert s.stream["SNR Margin"] == (2.9, 7.3)
-    assert s.stream["Path Mode"] == (None, None)  # "Interleaved"/"Fast" is text
-    assert s.end["Attenuation"] == (11.3, 2.1)
-    assert s.end["CRC"] == (175, 0)
-    assert s.end["ES"] == (20, 0)
-    assert s.end["UAS"] == (127, 127)
-    assert s.end["LOS Failure"] == (0, 0)
-    assert s.end["ReTx"] == (True, True)
-    assert s.end["FECS"] == (None, None)  # "-": not reported on this firmware
-
-
-def test_real_dashboard_response():
-    """Captured from a Vigor 167, firmware 5.2.9, MAC replaced."""
-    data = _fixture("dashboard_fw5_2_9.json")
-    assert protocol.is_ok(data)
-    s = protocol.parse_dashboard(data)
-    assert (s.model, s.firmware, s.mac) == ("Vigor167", "5.2.9", "00:1D:AA:00:00:01")
-    assert s.uptime == 1005454
-    assert s.line_uptime == 11 * 86400 + 15 * 3600 + 15 * 60 + 3
-    assert (s.cpu, s.memory) == (0, 90)
-    assert s.ports == {"LAN1": protocol.PORT_1G, "LAN2": protocol.PORT_1G}
-
-
-def test_dashboard_port_leds():
-    data = _fixture("dashboard_fw5_2_9.json")
-    data["ct"][0]["2NAMEPLATE"][0]["LEDs"] = [
-        {"Name": "DSL", "Action": "2"},
-        {"Name": "LAN1", "Action": "0"},
-        {"Name": "LAN2", "Action": "2"},
-        {"Name": "LAN3", "Action": "9"},
-        "garbage",
-    ]
-    s = protocol.parse_dashboard(data)
-    assert s.ports == {"LAN1": protocol.PORT_DOWN, "LAN2": protocol.PORT_100M, "LAN3": None}
-
-
-def test_dashboard_missing_blocks():
-    s = protocol.parse_dashboard({"rid": "0000", "ct": [{"1SYSTEM_INFO": [{"Firmware": "5.2.9"}]}]})
-    assert s.firmware == "5.2.9"
-    assert s.uptime is None and s.line_uptime is None and s.ports == {}
-    for data in ({"rid": "0000"}, {"rid": "0000", "ct": [{}]}, {"rid": "0000", "ct": ["x"]}):
-        with pytest.raises(protocol.ProtocolError):
-            protocol.parse_dashboard(data)
+def test_dsl_status_odd_cells() -> None:
+    page = DSL.replace("<font color=green>3</font>", "<font color=green>n/a</font>", 1)
+    assert parse_dsl_status(page).end["CRC"] == (None, 41)
 
 
 @pytest.mark.parametrize(
     ("value", "seconds"),
-    [("11d 15h 15m  3s", 1005303), ("0d 0h 1m 5s", 65), ("42s", 42), (1005454, 1005454), ("--", None), ("", None), (None, None)],
+    [
+        ("15:13:20", 54800),
+        ("0:00:05", 5),
+        ("2d 01:00:00", 176400),
+        ("3 days 00:00:01", 259201),
+        (" 15:13:20 ", 54800),
+        ("---", None),
+        ("", None),
+        (None, None),
+    ],
 )
-def test_parse_duration(value, seconds):
-    assert protocol.parse_duration(value) == seconds
+def test_parse_duration(value: str | None, seconds: int | None) -> None:
+    assert parse_duration(value) == seconds
+
+
+def test_physical_connection() -> None:
+    assert parse_physical_connection(PHYSICAL) == (54923, 54800)
+
+
+def test_physical_connection_without_dsl_uptime() -> None:
+    page = PHYSICAL.replace('class="sDslSync"', 'class="x"')
+    assert parse_physical_connection(page) == (54923, None)
+
+
+def test_physical_connection_garbage() -> None:
+    with pytest.raises(ProtocolError):
+        parse_physical_connection("<html></html>")
+
+
+def test_dashboard() -> None:
+    system = parse_dashboard(DASHBOARD)
+    assert system.model == "Vigor165"
+    assert system.firmware == "4.2.7_MDM2"
+    assert system.mac == "00-1D-AA-00-00-01"
+    assert system.uptime == 54924
+    assert system.line_uptime is None
+    assert system.ports == {"LAN1": PORT_UP, "LAN2": PORT_DOWN}
+
+
+def test_dashboard_vigor166() -> None:
+    page = DASHBOARD.replace("if('0'=='0')document.write(TR(\"Vigor165\"))", "if('1'=='0')document.write(TR(\"Vigor165\"))")
+    assert parse_dashboard(page).model == "Vigor166"
+
+
+def test_dashboard_without_ports() -> None:
+    page = DASHBOARD.replace("var lanportStatus=[1,0]", "var other=[1,0]")
+    assert parse_dashboard(page).ports == {}
+
+
+def test_dashboard_garbage() -> None:
+    with pytest.raises(ProtocolError):
+        parse_dashboard("<html></html>")
+
+
+def test_reboot_form_keeps_configuration_and_schedule() -> None:
+    form = reboot_form(REBOOT, "TOKEN")
+    assert form == {
+        "sReboot": REBOOT_CURRENT,
+        "submitbnt": "Reboot Now",
+        "nSch1": "0",
+        "nSch2": "0",
+        "nSch3": "0",
+        "nSch4": "0",
+        "fid": "0",
+        "webchange": "0",
+        TOKEN_FIELD: "TOKEN",
+    }
+
+
+def test_reboot_form_never_factory_defaults() -> None:
+    # The page offers both; the form must only ever carry the current configuration.
+    assert 'value=Default' in REBOOT
+    assert reboot_form(REBOOT, "T")["sReboot"] == "Current"
+
+
+@pytest.mark.parametrize(
+    "page",
+    [
+        pytest.param("<html></html>", id="no schedule"),
+        pytest.param("var aryTimeSch=['0', '0']", id="short schedule"),
+    ],
+)
+def test_reboot_form_garbage(page: str) -> None:
+    with pytest.raises(ProtocolError):
+        reboot_form(page, "T")

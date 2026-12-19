@@ -3,7 +3,7 @@
     "flow_title": "Vigor {host}",
     "step": {
       "user": {
-        "title": "DrayTek Vigor",
+        "title": "DrayTek Vigor 165",
         "description": "Web login of the modem.",
         "data": {
           "host": "Host",
@@ -21,7 +21,7 @@
         }
       },
       "discovery_confirm": {
-        "title": "DrayTek Vigor",
+        "title": "DrayTek Vigor 165",
         "description": "Found a DrayTek device at {host}. Enter the web login of the modem to add it.",
         "data": {
           "ssl": "Use HTTPS",
@@ -37,7 +37,7 @@
         }
       },
       "reauth_confirm": {
-        "title": "DrayTek Vigor",
+        "title": "DrayTek Vigor 165",
         "description": "The login was rejected.",
         "data": {
           "username": "Username",
@@ -49,7 +49,7 @@
         }
       },
       "reconfigure": {
-        "title": "DrayTek Vigor",
+        "title": "DrayTek Vigor 165",
         "description": "Change the address or HTTPS. Username and password stay as they are.",
         "data": {
           "host": "Host",
@@ -98,9 +98,6 @@
       },
       "profile": {
         "name": "Profile"
-      },
-      "annex": {
-        "name": "Annex"
       },
       "dsl_version": {
         "name": "DSL firmware"
@@ -194,20 +191,6 @@
       },
       "last_restart": {
         "name": "Last restart"
-      },
-      "cpu_usage": {
-        "name": "CPU usage"
-      },
-      "memory_usage": {
-        "name": "Memory usage"
-      },
-      "lan_speed": {
-        "name": "{port} speed",
-        "state": {
-          "down": "Down",
-          "10_100m": "10/100 Mbit/s",
-          "1g": "1 Gbit/s"
-        }
       }
     }
   },

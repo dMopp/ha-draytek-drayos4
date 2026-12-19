@@ -11,14 +11,13 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfDataRate, UnitOfTime
+from homeassistant.const import EntityCategory, UnitOfDataRate, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
 
 from .coordinator import VigorConfigEntry, VigorCoordinator, VigorData
 from .entity import VigorEntity
-from .protocol import PORT_1G, PORT_100M, PORT_DOWN
 
 # The coordinator does the polling; entities only read its data.
 PARALLEL_UPDATES = 0
@@ -39,10 +38,6 @@ def _stream(row: str, idx: int) -> Callable[[VigorData], Value]:
 
 def _end(row: str, idx: int) -> Callable[[VigorData], Value]:
     return lambda d: (d.dsl.end.get(row) or (None, None))[idx]
-
-
-def _system(attr: str) -> Callable[[VigorData], Value]:
-    return lambda d: getattr(d.system, attr) if d.system is not None else None
 
 
 def _rate(key: str, row: str, idx: int) -> VigorSensorDescription:
@@ -80,21 +75,10 @@ def _counter(key: str, row: str, idx: int, seconds: bool) -> VigorSensorDescript
     )
 
 
-def _percent(key: str, attr: str) -> VigorSensorDescription:
-    return VigorSensorDescription(
-        key=key,
-        value=_system(attr),
-        native_unit_of_measurement=PERCENTAGE,
-        state_class=SensorStateClass.MEASUREMENT,
-        entity_category=EntityCategory.DIAGNOSTIC,
-    )
-
-
 SENSORS: tuple[VigorSensorDescription, ...] = (
     VigorSensorDescription(key="line_status", value=lambda d: d.dsl.status),
     VigorSensorDescription(key="mode", value=lambda d: d.dsl.mode, entity_category=EntityCategory.DIAGNOSTIC),
     VigorSensorDescription(key="profile", value=lambda d: d.dsl.profile, entity_category=EntityCategory.DIAGNOSTIC),
-    VigorSensorDescription(key="annex", value=lambda d: d.dsl.annex, entity_category=EntityCategory.DIAGNOSTIC),
     VigorSensorDescription(
         key="dsl_version", value=lambda d: d.dsl.dsl_version, entity_category=EntityCategory.DIAGNOSTIC
     ),
@@ -133,7 +117,8 @@ SENSORS: tuple[VigorSensorDescription, ...] = (
     ),
 )
 
-# From the dashboard; only set up when the first poll got it.
+# From the dashboard and the physical connection page; only set up when the
+# first poll got them.
 SYSTEM_SENSORS: tuple[VigorSensorDescription, ...] = (
     VigorSensorDescription(
         key="line_up_since",
@@ -146,8 +131,6 @@ SYSTEM_SENSORS: tuple[VigorSensorDescription, ...] = (
         device_class=SensorDeviceClass.TIMESTAMP,
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
-    _percent("cpu_usage", "cpu"),
-    _percent("memory_usage", "memory"),
 )
 
 
@@ -156,9 +139,8 @@ async def async_setup_entry(
 ) -> None:
     coordinator = entry.runtime_data
     entities: list[SensorEntity] = [VigorSensor(coordinator, d) for d in SENSORS]
-    if (system := coordinator.data.system) is not None:
+    if coordinator.data.system is not None:
         entities += [VigorSensor(coordinator, d) for d in SYSTEM_SENSORS]
-        entities += [VigorPortSpeedSensor(coordinator, port) for port in system.ports]
     async_add_entities(entities)
 
 
@@ -173,19 +155,3 @@ class VigorSensor(VigorEntity, SensorEntity):
     def native_value(self) -> Value:
         return self.entity_description.value(self.coordinator.data)
 
-
-class VigorPortSpeedSensor(VigorEntity, SensorEntity):
-    """Link speed class of a LAN port, as the port LED colour shows it."""
-
-    _attr_device_class = SensorDeviceClass.ENUM
-    _attr_options = [PORT_DOWN, PORT_100M, PORT_1G]
-    _attr_entity_category = EntityCategory.DIAGNOSTIC
-
-    def __init__(self, coordinator: VigorCoordinator, port: str) -> None:
-        super().__init__(coordinator, f"{port.lower()}_speed", "lan_speed", {"port": port})
-        self._port = port
-
-    @property
-    def native_value(self) -> str | None:
-        system = self.coordinator.data.system
-        return None if system is None else system.ports.get(self._port)

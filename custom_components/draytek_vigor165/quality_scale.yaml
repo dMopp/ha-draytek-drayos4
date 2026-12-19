@@ -5,7 +5,10 @@ rules:
     comment: The integration registers no service actions; the reboot is a button entity.
   appropriate-polling:
     status: done
-    comment: One coordinator polls the DSL status and the dashboard every 60 seconds.
+    comment: >-
+      One coordinator polls every 5 minutes, because the modem renders its DSL
+      status page slowly. Each poll reads the DSL status and physical connection
+      pages; the dashboard only on the first and every 12th poll.
   brands:
     status: done
     comment: Local brand images in brand/ (icon.png and icon@2x.png).
@@ -56,7 +59,9 @@ rules:
     comment: The reboot button raises a translated HomeAssistantError.
   config-entry-unloading:
     status: done
-    comment: Unloading the entry also logs out of the modem's web UI.
+    comment: >-
+      Nothing to close on unload: every poll logs in and out again, so no web
+      session stays open on the modem.
   docs-configuration-parameters:
     status: exempt
     comment: The integration has no options flow.
@@ -119,8 +124,7 @@ rules:
     status: exempt
     comment: >-
       No error state needs a repair issue: a rejected login starts the reauth
-      flow, and plain HTTP for old entries is a documented setting the
-      reconfigure flow changes.
+      flow, and HTTP or HTTPS is a setting the reconfigure flow changes.
   stale-devices:
     status: exempt
     comment: Each config entry is one modem, a single static device.

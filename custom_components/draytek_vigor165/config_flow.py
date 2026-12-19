@@ -3,7 +3,7 @@
 The unique ID is the modem's LAN MAC from the dashboard, so the same modem
 cannot be added twice under an IP address and a host name, and discovery finds
 the entry when the modem moves to another address. A firmware without the
-dashboard falls back to the host, which all entries used up to 1.0.x.
+dashboard falls back to the host.
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from homeassistant.helpers.device_registry import format_mac
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from homeassistant.util.network import is_ip_address
 
-from . import async_remove_ignored, create_client, entry_title, is_mac, modem_mac, normalize_host
+from . import async_create_client, async_remove_ignored, entry_title, is_mac, modem_mac, normalize_host
 from .api import CannotConnect, InvalidAuth
 from .const import DEFAULT_HOST, DEFAULT_SSL, DEFAULT_USERNAME, DEFAULT_VERIFY_SSL, DOMAIN
 
@@ -77,7 +77,7 @@ class VigorConfigFlow(ConfigFlow, domain=DOMAIN):
 
         The MAC is None when the firmware has no dashboard.
         """
-        client = create_client(self.hass, data, auto_cleanup=False)
+        client = await async_create_client(self.hass, data, auto_cleanup=False)
         try:
             _dsl, system = await client.async_get_status()
         except InvalidAuth:
@@ -119,7 +119,7 @@ class VigorConfigFlow(ConfigFlow, domain=DOMAIN):
                 self.hass.config_entries.async_update_entry(entry, title=entry_title(host))
             self._abort_if_unique_id_configured(updates={CONF_HOST: host})
         self._abort_if_unique_id_configured()
-        # Entries keyed by host (1.0.x, or no dashboard) only match by address.
+        # Entries keyed by host (no dashboard at setup) only match by address.
         self._async_abort_entries_match({CONF_HOST: host})
         self._host = host
         self.context["title_placeholders"] = {"host": host}
@@ -188,7 +188,7 @@ class VigorConfigFlow(ConfigFlow, domain=DOMAIN):
                         self._abort_if_unique_id_mismatch(reason="wrong_device")
                     unique_id = entry.unique_id
                 else:
-                    # Keyed by host (1.0.x, or no dashboard): move to the MAC now.
+                    # Keyed by host (no dashboard at setup): move to the MAC now.
                     unique_id = mac or host
                     if unique_id != entry.unique_id:
                         await self.async_set_unique_id(unique_id, raise_on_progress=False)
@@ -197,7 +197,5 @@ class VigorConfigFlow(ConfigFlow, domain=DOMAIN):
                 return self.async_update_reload_and_abort(
                     entry, unique_id=unique_id, title=entry_title(host), data=data
                 )
-        # Entries from before 0.3.0 have no SSL keys: they use plain HTTP.
-        current = {CONF_SSL: False, CONF_VERIFY_SSL: False, **entry.data}
-        schema = vol.Schema(_connection_schema(user_input or current))
+        schema = vol.Schema(_connection_schema(user_input or entry.data))
         return self.async_show_form(step_id="reconfigure", data_schema=schema, errors=errors)

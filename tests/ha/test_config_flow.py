@@ -11,8 +11,8 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.draytek_vigor.api import CannotConnect, InvalidAuth
-from custom_components.draytek_vigor.const import DOMAIN
+from custom_components.draytek_vigor165.api import CannotConnect, InvalidAuth
+from custom_components.draytek_vigor165.const import DOMAIN
 
 from .conftest import ENTRY_DATA, HOST, MAC, synced_status
 
@@ -325,12 +325,11 @@ async def test_reconfigure_moves_to_a_new_address(
     await _unload_after_reload(hass, config_entry)
 
 
-async def test_reconfigure_legacy_entry_switches_to_https(hass: HomeAssistant, mock_status: AsyncMock) -> None:
-    """An entry from before 0.3.0 (plain HTTP, no SSL keys, keyed by host) moves
-    to HTTPS and a new address, and to the MAC as unique ID."""
+async def test_reconfigure_host_entry_switches_to_https(hass: HomeAssistant, mock_status: AsyncMock) -> None:
+    """An HTTP entry keyed by host moves to HTTPS and a new address, and to the MAC as unique ID."""
     entry = MockConfigEntry(
         domain=DOMAIN, unique_id=HOST, title=f"Vigor {HOST}",
-        data={"host": HOST, "username": "admin", "password": "secret"},
+        data={**ENTRY_DATA, "ssl": False},
     )
     entry.add_to_hass(hass)
     result = await entry.start_reconfigure_flow(hass)
@@ -447,13 +446,31 @@ async def test_reconfigure_legacy_entry_replaces_an_ignored_discovery(
     await _unload_after_reload(hass, legacy_entry)
 
 
-async def test_client_url_follows_ssl(hass: HomeAssistant) -> None:
-    from custom_components.draytek_vigor import create_client
+@pytest.mark.parametrize(
+    ("data", "scheme", "verify"),
+    [
+        pytest.param({"ssl": True, "verify_ssl": False}, "https", False, id="https"),
+        pytest.param({"ssl": True, "verify_ssl": True}, "https", True, id="https verified"),
+        pytest.param({}, "https", False, id="default"),
+        pytest.param({"ssl": False}, "http", None, id="http"),
+    ],
+)
+async def test_client_follows_ssl(hass: HomeAssistant, data: dict, scheme: str, verify: bool | None) -> None:
+    import ssl
 
-    for ssl, scheme in ((True, "https"), (False, "http")):
-        client = create_client(hass, {"host": HOST, "ssl": ssl, "username": "a", "password": "b"}, auto_cleanup=False)
-        assert client._url == f"{scheme}://{HOST}/cgi-bin/webproc.cgi"
-        await client.async_close()
-    legacy = create_client(hass, {"host": HOST, "username": "a", "password": "b"}, auto_cleanup=False)
-    assert legacy._url.startswith("http://")
-    await legacy.async_close()
+    from custom_components.draytek_vigor165 import async_create_client
+
+    client = await async_create_client(
+        hass, {"host": HOST, "username": "a", "password": "b", **data}, auto_cleanup=False
+    )
+    assert client._base == f"{scheme}://{HOST}"
+    if verify is None:
+        assert client._ssl is False
+    else:
+        context = client._ssl
+        assert isinstance(context, ssl.SSLContext)
+        # DrayOS 4.x needs legacy renegotiation; HA's shared contexts refuse it.
+        assert context.options & ssl.OP_LEGACY_SERVER_CONNECT
+        assert context.check_hostname is verify
+        assert (context.verify_mode == ssl.CERT_REQUIRED) is verify
+    await client.async_close()

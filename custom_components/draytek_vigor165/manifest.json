@@ -1,11 +1,11 @@
 {
-  "domain": "draytek_vigor",
-  "name": "DrayTek Vigor",
+  "domain": "draytek_vigor165",
+  "name": "DrayTek Vigor 165",
   "categories": [
     "computers_network.routers_network"
   ],
   "codeowners": [
-    "@skornehl"
+    "@dMopp"
   ],
   "config_flow": true,
   "dhcp": [
@@ -22,10 +22,10 @@
       "macaddress": "1449BC*"
     }
   ],
-  "documentation": "https://github.com/skornehl/ha-draytek-vigor",
+  "documentation": "https://github.com/dMopp/ha-draytek-vigor165",
   "integration_type": "device",
   "iot_class": "local_polling",
-  "issue_tracker": "https://github.com/skornehl/ha-draytek-vigor/issues",
+  "issue_tracker": "https://github.com/dMopp/ha-draytek-vigor165/issues",
   "requirements": [],
-  "version": "1.1.0"
+  "version": "0.1.0"
 }

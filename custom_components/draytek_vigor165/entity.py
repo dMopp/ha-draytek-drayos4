@@ -29,8 +29,8 @@ class VigorEntity(CoordinatorEntity[VigorCoordinator]):
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
             manufacturer="DrayTek",
-            model="Vigor",
-            name="DrayTek Vigor",
+            model="Vigor165",
+            name="DrayTek Vigor 165",
             configuration_url=f"{scheme}://{entry.data[CONF_HOST]}",
         )
         if (system := coordinator.data.system) is not None:

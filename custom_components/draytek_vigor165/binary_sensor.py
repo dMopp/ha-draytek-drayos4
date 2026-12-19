@@ -7,7 +7,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import VigorConfigEntry, VigorCoordinator
 from .entity import VigorEntity
-from .protocol import PORT_DOWN
+from .protocol import PORT_UP
 
 # The coordinator does the polling; entities only read its data.
 PARALLEL_UPDATES = 0
@@ -45,4 +45,4 @@ class VigorPortLinkSensor(VigorEntity, BinarySensorEntity):
         system = self.coordinator.data.system
         if system is None or (link := system.ports.get(self._port)) is None:
             return None
-        return link != PORT_DOWN
+        return link == PORT_UP
