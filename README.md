@@ -76,8 +76,8 @@ firmware, MAC, LAN ports) is read on the first and then every 12th poll, so
 about once an hour. Counters use the `total_increasing` state class, so a
 reset on resync does not break long-term statistics.
 
-The modem allows one web session: **each poll ends a browser session on the
-modem's web UI**, so while you work there you are logged out every 5 minutes.
+**Each poll (login and logout) ended a browser session on the modem's web
+UI** in tests, so while you work there you are logged out every 5 minutes.
 Disable the integration for that time if it gets in the way.
 
 ## Troubleshooting

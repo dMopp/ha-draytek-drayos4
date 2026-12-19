@@ -55,8 +55,8 @@ Found on a Vigor 165 with firmware 4.2.7_MDM2 (2026-12-20). The fixtures in
   dashboard (model, firmware, MAC, uptime, `lanportStatus`) has its own
   redirect, `/cgi-bin/cgidashboard.cgi?fid=1`; `V2X00.cgi` with fid 1 opens the
   NAT page. Uptimes are `h:m:s`, minutes and seconds not always padded.
-- **Logout:** GET `/cgi-bin/wlogout.cgi?sFormAuthStr=…`. A login ends any other web
-  session on the modem, a browser's included.
+- **Logout:** GET `/cgi-bin/wlogout.cgi?sFormAuthStr=…`. A poll (login and logout)
+  ended a browser session on the same modem in a test.
 - **Polling:** the DSL status redirect takes about 12 s, so the coordinator
   polls every 5 minutes with a 60 s request timeout, logs in and out on each poll, and reads the dashboard only on the
   first and every 12th poll. There is no CPU, memory or port speed value.
