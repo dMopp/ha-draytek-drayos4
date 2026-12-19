@@ -51,8 +51,6 @@ TOKEN_LENGTH = 15
 REBOOT_CURRENT = "Current"
 REBOOT_SCHEDULES = 4
 
-PORT_UP = "up"
-PORT_DOWN = "down"
 
 
 class ProtocolError(Exception):
@@ -71,8 +69,10 @@ def login_form(username: str, password: str, token: str) -> dict[str, str]:
     return {"aa": _b64(username), "ab": _b64(password), TOKEN_FIELD: token}
 
 
-def page_query(fid: str, token: str) -> dict[str, str]:
-    return {TOKEN_FIELD: token, "fid": fid}
+def page_request(fid: str, token: str) -> tuple[str, dict[str, str]]:
+    """Path and query that open a page through its menu redirect."""
+    path = DASHBOARD_PATH if fid == FID_DASHBOARD else PAGE_PATH
+    return path, {TOKEN_FIELD: token, "fid": fid}
 
 
 def is_login_redirect(location: str) -> bool:
@@ -102,7 +102,6 @@ class DslStatus:
     status: str | None = None
     mode: str | None = None
     profile: str | None = None
-    annex: str | None = None
     dsl_version: str | None = None
     # (downstream, upstream); rates in kbit/s, margins in dB
     stream: dict[str, tuple[Any, Any]] = field(default_factory=dict)
@@ -118,8 +117,8 @@ class SystemStatus:
     mac: str | None = None
     uptime: int | None = None  # seconds since boot
     line_uptime: int | None = None  # seconds since the last DSL sync
-    # LAN port name ("LAN1") -> PORT_UP or PORT_DOWN
-    ports: dict[str, str] = field(default_factory=dict)
+    # LAN port name ("LAN1") -> link up
+    ports: dict[str, bool] = field(default_factory=dict)
 
 
 _SCRIPT = re.compile(r"<script[^>]*>(.*?)</script>", re.S | re.I)
@@ -129,7 +128,6 @@ _TAG = re.compile(r"<[^>]+>")
 _ROW = re.compile(r"<tr[^>]*>((?:(?!<tr).)*?)</tr>", re.S | re.I)
 _CELL = re.compile(r"<td[^>]*>(.*?)</td>", re.S | re.I)
 _TYPES = {"1": "ADSL2/2+", "3": "VDSL2"}
-_ANNEX = {"0": "Annex A", "1": "Annex B"}
 _OPTION = {"ON": True, "OFF": False, "1": True, "0": False}
 _UNITS = {"Kbps", "dB", "s", ""}
 # Labels of the line statistics whose cells are not plain numbers.
@@ -205,15 +203,10 @@ def parse_dsl_status(page: str) -> DslStatus:
 
     if not info.get("Line State"):
         raise ProtocolError("DSL status page has no line state")
-    # The modem lists SNR margin per end; the near end (the modem itself)
-    # measures the downstream, the far end (the DSLAM) the upstream.
-    if "SNR Margin" in end:
-        stream["SNR Margin"] = end["SNR Margin"]
     return DslStatus(
         status=info["Line State"],
         mode=_TYPES.get(info.get("Type", "")),
         profile=info.get("Running Mode") or None,
-        annex=_ANNEX.get(info.get("Hardware", "")),
         dsl_version=info.get("Firmware") or None,
         stream=stream,
         end=end,
@@ -257,21 +250,23 @@ def _labelled(page: str, label: str) -> str | None:
 
 
 def parse_dashboard(page: str) -> SystemStatus:
-    """Dashboard (fid 1): model, firmware, LAN MAC, uptime and LAN port links."""
+    """Dashboard (fid 1): model, firmware, LAN MAC and LAN port links.
+
+    Its uptime is left out: the physical connection page has it on every poll.
+    """
     model = None
     if (match := _MODEL.search(page)) is not None:
         model = match.group(2) if match.group(1) == "0" else match.group(3)
     firmware = _labelled(page, "Firmware Version")
     if model is None and firmware is None:
         raise ProtocolError("dashboard has neither model nor firmware")
-    ports: dict[str, str] = {}
+    ports: dict[str, bool] = {}
     if (status := re.search(r"var lanportStatus=\[([^\]]*)\]", page)) is not None:
         for idx, link in enumerate(re.findall(r"\d+", status.group(1)), start=1):
-            ports[f"LAN{idx}"] = PORT_DOWN if link == "0" else PORT_UP
+            ports[f"LAN{idx}"] = link != "0"
     return SystemStatus(
         model=model,
         firmware=firmware,
         mac=_labelled(page, 'TR("LAN MAC Address'),
-        uptime=parse_duration(_labelled(page, "System Up Time")),
         ports=ports,
     )

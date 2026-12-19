@@ -21,7 +21,6 @@ from homeassistant.core import HomeAssistant
 
 from custom_components.draytek_vigor165 import async_create_client
 from custom_components.draytek_vigor165.api import DASHBOARD_EVERY, CannotConnect, InvalidAuth, VigorClient
-from custom_components.draytek_vigor165.protocol import PORT_DOWN, PORT_UP
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 COOKIE = "SESSION_ID_VIGOR"
@@ -168,7 +167,7 @@ async def test_status(hass: HomeAssistant, modem: tuple[FakeModem, TestServer]) 
     assert (system.model, system.firmware, system.mac) == ("Vigor165", "4.2.7_MDM2", "00-1D-AA-00-00-01")
     # The uptimes come from the physical connection page of this poll.
     assert (system.uptime, system.line_uptime) == (54923, 54800)
-    assert system.ports == {"LAN1": PORT_UP, "LAN2": PORT_DOWN}
+    assert system.ports == {"LAN1": True, "LAN2": False}
     assert fake.requests == ["login", "page 2356", "dashboard", "page 168", "logout"]
     assert fake.sessions == {}
 
@@ -244,8 +243,32 @@ async def test_without_physical_connection(hass: HomeAssistant, modem: tuple[Fak
     await client.async_close()
     assert system is not None
     assert system.model == "Vigor165"
-    # The dashboard's own uptime; it has no line uptime.
-    assert (system.uptime, system.line_uptime) == (54924, None)
+    # Unknown rather than an hour-old value from the dashboard.
+    assert (system.uptime, system.line_uptime) == (None, None)
+
+
+async def test_failed_dashboard_waits_for_its_turn(
+    hass: HomeAssistant, modem: tuple[FakeModem, TestServer]
+) -> None:
+    fake, server = modem
+    fake.broken.add("1")
+    client = await _client(hass, server)
+    for _ in range(DASHBOARD_EVERY + 1):
+        await client.async_get_status()
+    await client.async_close()
+    assert fake.requests.count("dashboard") == 2
+
+
+async def test_reboot_reads_the_dashboard_again(
+    hass: HomeAssistant, modem: tuple[FakeModem, TestServer]
+) -> None:
+    fake, server = modem
+    client = await _client(hass, server)
+    await client.async_get_status()
+    await client.async_reboot()
+    await client.async_get_status()
+    await client.async_close()
+    assert fake.requests.count("dashboard") == 2
 
 
 async def test_without_dashboard_and_physical_connection(

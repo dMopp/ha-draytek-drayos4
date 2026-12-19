@@ -16,7 +16,6 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.draytek_vigor165.api import CannotConnect, InvalidAuth
 from custom_components.draytek_vigor165.const import DOMAIN, LOGIN_REJECTIONS_BEFORE_REAUTH
 from custom_components.draytek_vigor165.diagnostics import async_get_config_entry_diagnostics
-from custom_components.draytek_vigor165.protocol import PORT_UP
 
 from .conftest import ENTRY_DATA, HOST, MAC, system_status
 
@@ -96,7 +95,7 @@ async def test_partial_dashboard_is_unknown(
 
     status = system_status()
     status.uptime = None
-    status.ports = {"LAN2": PORT_UP}
+    status.ports = {"LAN2": True}
     dashboard["system"] = status
     await config_entry.runtime_data.async_refresh()
     await hass.async_block_till_done()

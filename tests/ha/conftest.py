@@ -11,7 +11,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.draytek_vigor165.const import DOMAIN
-from custom_components.draytek_vigor165.protocol import PORT_DOWN, PORT_UP, DslStatus, SystemStatus
+from custom_components.draytek_vigor165.protocol import DslStatus, SystemStatus
 
 HOST = "192.168.1.2"
 # Placeholder with a DrayTek prefix, as in the fixtures; format_mac() spelling.
@@ -33,10 +33,9 @@ def synced_status() -> DslStatus:
         stream={
             "Actual Rate": (113742, 46719),
             "Attainable Rate": (124643, 48103),
-            "SNR Margin": (2.9, 7.3),
             "Interleave Depth": (8, 1),
         },
-        end={"Attenuation": (11.3, 2.1), "CRC": (175, 0), "LOS Failure": (0, 0)},
+        end={"SNR Margin": (2.9, 7.3), "Attenuation": (11.3, 2.1), "CRC": (175, 0), "LOS Failure": (0, 0)},
     )
 
 
@@ -47,7 +46,7 @@ def system_status() -> SystemStatus:
         mac="00:1D:AA:00:00:01",
         uptime=1005454,
         line_uptime=1005303,
-        ports={"LAN1": PORT_UP, "LAN2": PORT_DOWN},
+        ports={"LAN1": True, "LAN2": False},
     )
 
 

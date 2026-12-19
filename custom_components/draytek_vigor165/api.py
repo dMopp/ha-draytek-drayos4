@@ -2,24 +2,23 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from dataclasses import replace
+from http import HTTPStatus
 import logging
 import ssl
-from typing import TypeVar
 
 import aiohttp
 
 from .protocol import (
     ENCODING,
-    DASHBOARD_PATH,
     FID_DASHBOARD,
     FID_DSL,
     FID_PHYSICAL,
     FID_REBOOT,
     LOGIN_PATH,
     LOGOUT_PATH,
-    PAGE_PATH,
     REBOOT_PATH,
     TOKEN_FIELD,
     DslStatus,
@@ -28,7 +27,7 @@ from .protocol import (
     is_login_redirect,
     login_form,
     new_token,
-    page_query,
+    page_request,
     parse_dashboard,
     parse_dsl_status,
     parse_physical_connection,
@@ -43,7 +42,6 @@ LOGOUT_TIMEOUT = aiohttp.ClientTimeout(total=5)
 # The dashboard is large and only gives model, firmware, MAC and the LAN port
 # links; it is read on the first poll and then on every this many polls.
 DASHBOARD_EVERY = 12
-T = TypeVar("T")
 
 
 class VigorError(Exception):
@@ -115,7 +113,7 @@ class VigorClient:
         status, location, _body = await self._request(
             "POST", LOGIN_PATH, data=login_form(self._username, self._password, token)
         )
-        if status != 302:
+        if status != HTTPStatus.FOUND:
             raise CannotConnect(f"login answered HTTP {status}")
         if is_login_redirect(location):
             # The modem does not say why (wrong login, too many sessions).
@@ -131,21 +129,34 @@ class VigorClient:
             )
         except CannotConnect as err:
             _LOGGER.debug("Logout failed: %s", err)
+        self._forget_session()
+
+    def _forget_session(self) -> None:
         self._token = ""
         self._session.cookie_jar.clear()
 
-    async def _page(self, fid: str, path: str = PAGE_PATH) -> str:
+    @asynccontextmanager
+    async def _logged_in(self) -> AsyncIterator[None]:
+        async with self._lock:
+            await self._login()
+            try:
+                yield
+            finally:
+                await self._logout()
+
+    async def _page(self, fid: str) -> str:
         """A page through the menu's redirect, so the modem fills in its template."""
-        status, location, _body = await self._request("GET", path, params=page_query(fid, self._token))
-        if status != 302 or not location or is_login_redirect(location):
+        path, query = page_request(fid, self._token)
+        status, location, _body = await self._request("GET", path, params=query)
+        if status != HTTPStatus.FOUND or not location or is_login_redirect(location):
             raise CannotConnect(f"page {fid} answered HTTP {status} ({location or 'no redirect'})")
         status, location, body = await self._request("GET", location if location.startswith("/") else f"/{location}")
-        if status != 200:
+        if status != HTTPStatus.OK:
             raise CannotConnect(f"page {fid} answered HTTP {status} ({location})")
         return body
 
-    async def _parsed(self, fid: str, parse: Callable[[str], T], path: str = PAGE_PATH) -> T:
-        page = await self._page(fid, path)
+    async def _parsed[T](self, fid: str, parse: Callable[[str], T]) -> T:
+        page = await self._page(fid)
         try:
             return parse(page)
         except ProtocolError as err:
@@ -153,29 +164,28 @@ class VigorClient:
 
     async def _status_unlocked(self) -> tuple[DslStatus, SystemStatus | None]:
         dsl = await self._parsed(FID_DSL, parse_dsl_status)
-        if self._dashboard is None or self._polls % DASHBOARD_EVERY == 0:
+        if self._polls % DASHBOARD_EVERY == 0:
             # Best effort: the line values must not fail with the dashboard.
+            # A failed read is retried at the next turn, not on every poll.
             try:
-                self._dashboard = await self._parsed(FID_DASHBOARD, parse_dashboard, DASHBOARD_PATH)
+                self._dashboard = await self._parsed(FID_DASHBOARD, parse_dashboard)
             except CannotConnect as err:
                 _LOGGER.debug("Dashboard failed: %s", err)
         self._polls += 1
+        uptime = line_uptime = None
         try:
             uptime, line_uptime = await self._parsed(FID_PHYSICAL, parse_physical_connection)
         except CannotConnect as err:
             _LOGGER.debug("Physical connection page failed: %s", err)
-            return dsl, self._dashboard
+        if self._dashboard is None and uptime is None:
+            return dsl, None
         system = self._dashboard or SystemStatus()
         return dsl, replace(system, uptime=uptime, line_uptime=line_uptime)
 
     async def async_get_status(self) -> tuple[DslStatus, SystemStatus | None]:
         """DSL status, uptimes and (every few polls) the dashboard, in one session."""
-        async with self._lock:
-            await self._login()
-            try:
-                return await self._status_unlocked()
-            finally:
-                await self._logout()
+        async with self._logged_in():
+            return await self._status_unlocked()
 
     async def async_reboot(self) -> None:
         """Reboot the modem with its current configuration (about 1-2 min offline).
@@ -183,17 +193,12 @@ class VigorClient:
         DSL drops and resyncs; in bridge mode the router behind it dials in
         again on its own.
         """
-        async with self._lock:
-            await self._login()
+        async with self._logged_in():
+            page = await self._page(FID_REBOOT)
             try:
-                page = await self._page(FID_REBOOT)
-                try:
-                    form = reboot_form(page, self._token)
-                except ProtocolError as err:
-                    raise CannotConnect(f"reboot page: {err}") from err
-            except VigorError:
-                await self._logout()
-                raise
+                form = reboot_form(page, self._token)
+            except ProtocolError as err:
+                raise CannotConnect(f"reboot page: {err}") from err
             try:
                 status, location, _body = await self._request("POST", REBOOT_PATH, data=form)
             except CannotConnect as err:
@@ -201,13 +206,12 @@ class VigorClient:
                 # going down has most likely accepted it.
                 _LOGGER.warning("No clean answer to the reboot request, assuming it was accepted: %s", err)
             else:
-                if status >= 400 or is_login_redirect(location):
-                    await self._logout()
+                if status >= HTTPStatus.BAD_REQUEST or is_login_redirect(location):
                     raise CannotConnect(f"reboot not accepted (HTTP {status} {location})")
-            # The session is gone with the reboot; only forget it locally.
-            self._token = ""
-            self._session.cookie_jar.clear()
+            # The session is gone with the reboot: forget it, so no logout is sent.
+            self._forget_session()
             self._dashboard = None
+            self._polls = 0
 
     async def async_close(self) -> None:
         """Release a session created with auto_cleanup=False."""

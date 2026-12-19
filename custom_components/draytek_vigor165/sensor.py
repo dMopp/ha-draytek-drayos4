@@ -24,6 +24,8 @@ PARALLEL_UPDATES = 0
 
 DB = "dB"
 type Value = StateType | datetime
+# Stream rows hold (downstream, upstream), end rows (near end, far end).
+# The near end is the modem, which measures the downstream.
 DOWN, UP, NEAR, FAR = 0, 1, 0, 1
 
 
@@ -86,8 +88,8 @@ SENSORS: tuple[VigorSensorDescription, ...] = (
     _rate("rate_up", "Actual Rate", UP),
     _rate("attainable_down", "Attainable Rate", DOWN),
     _rate("attainable_up", "Attainable Rate", UP),
-    _db("snr_down", _stream("SNR Margin", DOWN)),
-    _db("snr_up", _stream("SNR Margin", UP)),
+    _db("snr_down", _end("SNR Margin", NEAR)),
+    _db("snr_up", _end("SNR Margin", FAR)),
     _db("attenuation_near", _end("Attenuation", NEAR)),
     _db("attenuation_far", _end("Attenuation", FAR)),
     *(

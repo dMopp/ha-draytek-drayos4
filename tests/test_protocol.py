@@ -10,8 +10,6 @@ from pathlib import Path
 import pytest
 
 from custom_components.draytek_vigor165.protocol import (
-    PORT_DOWN,
-    PORT_UP,
     REBOOT_CURRENT,
     TOKEN_FIELD,
     TOKEN_LENGTH,
@@ -19,7 +17,7 @@ from custom_components.draytek_vigor165.protocol import (
     is_login_redirect,
     login_form,
     new_token,
-    page_query,
+    page_request,
     parse_dashboard,
     parse_dsl_status,
     parse_duration,
@@ -54,8 +52,11 @@ def test_new_token() -> None:
     assert token != new_token()
 
 
-def test_page_query() -> None:
-    assert page_query("2356", "T") == {TOKEN_FIELD: "T", "fid": "2356"}
+@pytest.mark.parametrize(
+    ("fid", "path"), [("2356", "/cgi-bin/V2X00.cgi"), ("1", "/cgi-bin/cgidashboard.cgi")]
+)
+def test_page_request(fid: str, path: str) -> None:
+    assert page_request(fid, "T") == (path, {TOKEN_FIELD: "T", "fid": fid})
 
 
 @pytest.mark.parametrize(
@@ -70,8 +71,6 @@ def test_dsl_status_info() -> None:
     assert status.status == "SHOWTIME"
     assert status.mode == "VDSL2"
     assert status.profile == "17A"
-    # The modem's annex code here is 2, which the web UI shows as nothing.
-    assert status.annex is None
     assert status.dsl_version == "08-0B-02-08-01-07"
     # ATU-C repeats "Vendor ID"; the ATU-R value is kept.
     assert status.raw["Vendor ID"] == "00000000 00000000"
@@ -86,10 +85,10 @@ def test_dsl_status_stream() -> None:
     assert "Actual PSD" not in stream
 
 
-def test_dsl_status_snr_margin_near_end_is_downstream() -> None:
+def test_dsl_status_snr_margin_per_end() -> None:
     status = parse_dsl_status(DSL)
     assert status.end["SNR Margin"] == (9, 12)
-    assert status.stream["SNR Margin"] == (9, 12)
+    assert "SNR Margin" not in status.stream
 
 
 def test_dsl_status_end() -> None:
@@ -170,9 +169,9 @@ def test_dashboard() -> None:
     assert system.model == "Vigor165"
     assert system.firmware == "4.2.7_MDM2"
     assert system.mac == "00-1D-AA-00-00-01"
-    assert system.uptime == 54924
-    assert system.line_uptime is None
-    assert system.ports == {"LAN1": PORT_UP, "LAN2": PORT_DOWN}
+    # The uptime comes from the physical connection page.
+    assert (system.uptime, system.line_uptime) == (None, None)
+    assert system.ports == {"LAN1": True, "LAN2": False}
 
 
 def test_dashboard_vigor166() -> None:
