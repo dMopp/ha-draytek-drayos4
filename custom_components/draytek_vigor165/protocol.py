@@ -30,6 +30,8 @@ from typing import Any
 LOGIN_PATH = "/cgi-bin/wlogin.cgi"
 LOGOUT_PATH = "/cgi-bin/wlogout.cgi"
 PAGE_PATH = "/cgi-bin/V2X00.cgi"
+# The dashboard has its own redirect; V2X00.cgi with its fid opens the NAT page.
+DASHBOARD_PATH = "/cgi-bin/cgidashboard.cgi"
 REBOOT_PATH = "/cgi-bin/reboot.cgi"
 LOGIN_PAGE = "weblogin"
 TOKEN_FIELD = "sFormAuthStr"
@@ -219,7 +221,8 @@ def parse_dsl_status(page: str) -> DslStatus:
     )
 
 
-_HMS = re.compile(r"(?:(\d+)\s*d[a-z]*\s*)?(\d+):(\d{2}):(\d{2})", re.I)
+# The modem does not always pad minutes and seconds, e.g. "15:31:4".
+_HMS = re.compile(r"(?:(\d+)\s*d[a-z]*\s*)?(\d+):(\d{1,2}):(\d{1,2})", re.I)
 
 
 def parse_duration(value: str | None) -> int | None:

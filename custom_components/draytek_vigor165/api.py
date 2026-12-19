@@ -12,6 +12,7 @@ import aiohttp
 
 from .protocol import (
     ENCODING,
+    DASHBOARD_PATH,
     FID_DASHBOARD,
     FID_DSL,
     FID_PHYSICAL,
@@ -35,7 +36,8 @@ from .protocol import (
 )
 
 _LOGGER = logging.getLogger(__name__)
-TIMEOUT = aiohttp.ClientTimeout(total=30)
+# The modem takes about 12 s to answer the DSL status redirect.
+TIMEOUT = aiohttp.ClientTimeout(total=60)
 # Logout is best effort; never hold up a poll or unload for long.
 LOGOUT_TIMEOUT = aiohttp.ClientTimeout(total=5)
 # The dashboard is large and only gives model, firmware, MAC and the LAN port
@@ -132,9 +134,9 @@ class VigorClient:
         self._token = ""
         self._session.cookie_jar.clear()
 
-    async def _page(self, fid: str) -> str:
+    async def _page(self, fid: str, path: str = PAGE_PATH) -> str:
         """A page through the menu's redirect, so the modem fills in its template."""
-        status, location, _body = await self._request("GET", PAGE_PATH, params=page_query(fid, self._token))
+        status, location, _body = await self._request("GET", path, params=page_query(fid, self._token))
         if status != 302 or not location or is_login_redirect(location):
             raise CannotConnect(f"page {fid} answered HTTP {status} ({location or 'no redirect'})")
         status, location, body = await self._request("GET", location if location.startswith("/") else f"/{location}")
@@ -142,8 +144,8 @@ class VigorClient:
             raise CannotConnect(f"page {fid} answered HTTP {status} ({location})")
         return body
 
-    async def _parsed(self, fid: str, parse: Callable[[str], T]) -> T:
-        page = await self._page(fid)
+    async def _parsed(self, fid: str, parse: Callable[[str], T], path: str = PAGE_PATH) -> T:
+        page = await self._page(fid, path)
         try:
             return parse(page)
         except ProtocolError as err:
@@ -154,7 +156,7 @@ class VigorClient:
         if self._dashboard is None or self._polls % DASHBOARD_EVERY == 0:
             # Best effort: the line values must not fail with the dashboard.
             try:
-                self._dashboard = await self._parsed(FID_DASHBOARD, parse_dashboard)
+                self._dashboard = await self._parsed(FID_DASHBOARD, parse_dashboard, DASHBOARD_PATH)
             except CannotConnect as err:
                 _LOGGER.debug("Dashboard failed: %s", err)
         self._polls += 1

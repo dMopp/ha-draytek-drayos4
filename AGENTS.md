@@ -51,11 +51,14 @@ Found on a Vigor 165 with firmware 4.2.7_MDM2 (2026-12-20). The fixtures in
 - **Pages:** GET `/cgi-bin/V2X00.cgi?sFormAuthStr=…&fid=N` answers 302 to the
   page under `/doc/`. That page only renders after this redirect; fetched
   directly it is an unfilled template. `fid` 2356 is DSL status, 168 the
-  physical connection (system and DSL uptime), 1 the dashboard (model,
-  firmware, MAC, uptime, `lanportStatus`), 2201 the reboot page.
-- **Logout:** GET `/cgi-bin/wlogout.cgi?sFormAuthStr=…`.
-- **Polling:** the DSL status page is slow, so the coordinator polls every
-  5 minutes, logs in and out on each poll, and reads the dashboard only on the
+  physical connection (system and DSL uptime), 2201 the reboot page. The
+  dashboard (model, firmware, MAC, uptime, `lanportStatus`) has its own
+  redirect, `/cgi-bin/cgidashboard.cgi?fid=1`; `V2X00.cgi` with fid 1 opens the
+  NAT page. Uptimes are `h:m:s`, minutes and seconds not always padded.
+- **Logout:** GET `/cgi-bin/wlogout.cgi?sFormAuthStr=…`. A login ends any other web
+  session on the modem, a browser's included.
+- **Polling:** the DSL status redirect takes about 12 s, so the coordinator
+  polls every 5 minutes with a 60 s request timeout, logs in and out on each poll, and reads the dashboard only on the
   first and every 12th poll. There is no CPU, memory or port speed value.
 - **DSL page:** HTML tables. Some cells are filled by script
   (`if('3'==3)document.write(...)`); the parser takes the literal. Near end

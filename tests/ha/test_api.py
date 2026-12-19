@@ -53,6 +53,8 @@ class FakeModem:
         app.router.add_post("/cgi-bin/wlogin.cgi", self._login)
         app.router.add_get("/cgi-bin/wlogout.cgi", self._logout)
         app.router.add_get("/cgi-bin/V2X00.cgi", self._menu)
+        app.router.add_get("/cgi-bin/cgidashboard.cgi", self._menu)
+        app.router.add_get("/doc/MNatOp.htm", self._doc)
         app.router.add_post("/cgi-bin/reboot.cgi", self._reboot)
         for path, _fixture in PAGES.values():
             app.router.add_get(path, self._doc)
@@ -94,12 +96,16 @@ class FakeModem:
 
     async def _menu(self, request: web.Request) -> web.StreamResponse:
         fid = request.query["fid"]
-        self.requests.append(f"page {fid}")
+        dashboard = request.path == "/cgi-bin/cgidashboard.cgi"
+        self.requests.append("dashboard" if dashboard else f"page {fid}")
         if fid == self.expire_on:
             self.sessions.clear()
         cookie = self._session(request, request.query.get("sFormAuthStr"))
         if cookie is None:
             return self._redirect("/weblogin.htm")
+        if (fid == "1") != dashboard:
+            # Like the modem: V2X00.cgi with fid 1 opens the NAT page.
+            return self._redirect("/doc/MNatOp.htm")
         self.rendered[cookie] = fid
         return self._redirect(PAGES[fid][0])
 
@@ -108,7 +114,7 @@ class FakeModem:
         if cookie is None:
             return self._redirect("/weblogin.htm")
         fid = self.rendered.pop(cookie, None)
-        if fid is None or PAGES[fid][0] != request.path or fid in self.broken:
+        if fid is None or fid not in PAGES or PAGES[fid][0] != request.path or fid in self.broken:
             return web.Response(text=UNRENDERED, content_type="text/html")
         page = (FIXTURES / PAGES[fid][1]).read_text(encoding="latin-1")
         return web.Response(body=page.encode("latin-1"), content_type="text/html", charset="iso-8859-1")
@@ -163,7 +169,7 @@ async def test_status(hass: HomeAssistant, modem: tuple[FakeModem, TestServer]) 
     # The uptimes come from the physical connection page of this poll.
     assert (system.uptime, system.line_uptime) == (54923, 54800)
     assert system.ports == {"LAN1": PORT_UP, "LAN2": PORT_DOWN}
-    assert fake.requests == ["login", "page 2356", "page 1", "page 168", "logout"]
+    assert fake.requests == ["login", "page 2356", "dashboard", "page 168", "logout"]
     assert fake.sessions == {}
 
 
@@ -174,7 +180,7 @@ async def test_dashboard_only_every_few_polls(hass: HomeAssistant, modem: tuple[
         _dsl, system = await client.async_get_status()
         assert system is not None and system.model == "Vigor165"
     await client.async_close()
-    assert fake.requests.count("page 1") == 2
+    assert fake.requests.count("dashboard") == 2
     assert fake.requests.count("page 2356") == DASHBOARD_EVERY + 1
     assert fake.logins == DASHBOARD_EVERY + 1
     assert fake.sessions == {}

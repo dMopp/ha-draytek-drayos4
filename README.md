@@ -17,12 +17,12 @@ older DrayOS and has a different web UI, so the part that talks to the modem
 is new; the Home Assistant side comes from the original. For a Vigor 167, use
 the original.
 
-> **Status: 0.1.0, not yet tested in Home Assistant.** The modem client was
-> written against a Vigor 165 with firmware 4.2.7_MDM2 on a synced VDSL2 17a
-> line: login, logout and every page it reads were checked there, and those
-> pages (with invented values) are the test fixtures. **The reboot button has
-> not been tried on a real modem yet.** The Vigor 166 runs the same firmware
-> family and may work, but is untested.
+> **Status: 0.1.0, not yet tested inside Home Assistant.** The modem client
+> was run against a Vigor 165 with firmware 4.2.7_MDM2 on a synced VDSL2 17a
+> line over HTTPS: login, logout and every value it reads were checked there,
+> and the pages it reads (with invented values) are the test fixtures. **The
+> reboot button has not been tried on a real modem yet.** The Vigor 166 runs
+> the same firmware family and may work, but is untested.
 
 ## Requirements
 
@@ -69,23 +69,23 @@ version are not here.
 
 ## Polling
 
-The Vigor 165 builds its DSL status page slowly, so the integration polls
-only **every 5 minutes**. Each poll logs in, reads the DSL status and the
+The Vigor 165 builds its DSL status page slowly (about 12 seconds), so the
+integration polls only **every 5 minutes**; a poll takes about 15 seconds. Each poll logs in, reads the DSL status and the
 physical connection page (uptimes), and logs out again; the dashboard (model,
 firmware, MAC, LAN ports) is read on the first and then every 12th poll, so
 about once an hour. Counters use the `total_increasing` state class, so a
 reset on resync does not break long-term statistics.
 
-A poll logs in with the configured user. Whether that ends a browser session
-of the same user on the modem is not known yet; use a separate web user for
-Home Assistant if it does.
+The modem allows one web session: **each poll ends a browser session on the
+modem's web UI**, so while you work there you are logged out every 5 minutes.
+Disable the integration for that time if it gets in the way.
 
 ## Troubleshooting
 
-- **Cannot reach the modem:** check the address, and that HTTP or HTTPS
-  management is allowed from Home Assistant's network on the modem
-  (*System Maintenance → Management*). Switch HTTPS off in the integration
-  only if HTTPS management is off on the modem.
+- **Cannot reach the modem:** check the address, and that the modem's
+  management settings allow HTTP or HTTPS from Home Assistant's network.
+  Switch HTTPS off in the integration only if HTTPS management is off on the
+  modem.
 - **Login rejected:** after three rejected logins in a row Home Assistant asks
   for the password again.
 - **The modem has a new address:** use **Reconfigure** on the integration.
@@ -118,5 +118,4 @@ integration inside Home Assistant.
 ## Credits
 
 Based on [ha-draytek-vigor](https://github.com/skornehl/ha-draytek-vigor) by
-Sebastian Kornehl (MIT), see [NOTICE](NOTICE). Written with the help of an AI
-coding assistant.
+Sebastian Kornehl (MIT), see [NOTICE](NOTICE).
