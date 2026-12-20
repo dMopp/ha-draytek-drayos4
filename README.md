@@ -52,24 +52,27 @@ integration allows for this connection alone.
 
 ## Entities
 
-Every value of the modem's DSL status page is an entity, enabled by default,
-except *Actual PSD*, which DrayOS prints garbled (e.g. `5. 4`).
+Every value of the modem's DSL status page is an entity, except *Actual PSD*,
+which DrayOS prints garbled (e.g. `5. 4`). The main values and the CRC, ES,
+SES and UAS counters are enabled; the rest start disabled: enable them under
+the device's entities if you want them.
 
 | Entity | Notes |
 |---|---|
 | DSL sync (binary) | Connectivity; on while the line state is `SHOWTIME` |
 | Line status | As the modem reports it, `SHOWTIME` while synced |
-| Mode, profile, DSL firmware, power management mode | Diagnostic text, e.g. `VDSL2`, `17A`, `DSL_G997_PMS_L0` |
-| Modem vendor ID, DSLAM vendor ID | Diagnostic text; the DSLAM's shows its chipset, e.g. `[BDCM]` |
+| Mode, profile, DSL firmware | Diagnostic text, e.g. `VDSL2`, `17A` |
+| Power management mode | Diagnostic text, e.g. `DSL_G997_PMS_L0`; disabled by default |
+| Modem vendor ID, DSLAM vendor ID | Diagnostic text; the DSLAM's shows its chipset, e.g. `[BDCM]`; disabled by default |
 | Sync rate down/up | kbit/s, shown as Mbit/s |
 | Attainable rate down/up | kbit/s, shown as Mbit/s |
 | SNR margin down/up | dB |
 | Attenuation near/far end | dB |
-| Path mode, interleave depth down/up | Diagnostic; `Fast` and depth 1 mean fast path |
-| Trellis, bitswap near/far end (binary) | Diagnostic; on when the line uses it |
-| Retransmission, NFEC, RFEC, LYSMB near/far end | Diagnostic line settings: retransmission (G.INP) and the framing parameters N, R and L. Not error counters |
-| CRC, FEC seconds, ES, SES, loss of signal seconds, UAS (near/far end) | Diagnostic counters; reset on resync |
-| HEC errors, RS corrections, loss of signal, frame, power, no cell delineation, loss of cell delineation (near/far end) | Diagnostic counters; reset on resync |
+| Path mode, interleave depth down/up | Diagnostic; `Fast` and depth 1 mean fast path; disabled by default |
+| Trellis, bitswap near/far end (binary) | Diagnostic; on when the line uses it; disabled by default |
+| Retransmission, NFEC, RFEC, LYSMB near/far end | Diagnostic line settings: retransmission (G.INP) and the framing parameters N, R and L. Not error counters; disabled by default |
+| CRC, ES, SES, UAS (near/far end) | Diagnostic counters; reset on resync |
+| FEC seconds, loss of signal seconds, HEC errors, RS corrections, loss of signal, frame, power, no cell delineation, loss of cell delineation (near/far end) | Diagnostic counters; reset on resync; disabled by default |
 | DSL connected since | Timestamp of the last sync |
 | Last restart | Diagnostic timestamp of the modem's boot |
 | LAN1 link, LAN2 link (binary) | Link of each LAN port; the modem does not report the speed |

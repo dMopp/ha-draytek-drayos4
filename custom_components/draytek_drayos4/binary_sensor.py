@@ -40,6 +40,7 @@ class VigorLineOptionSensor(VigorEntity, BinarySensorEntity):
     """Trellis coding or bit swapping on one end of the line."""
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_entity_registry_enabled_default = False
 
     def __init__(self, coordinator: VigorCoordinator, key: str, row: str, idx: int) -> None:
         side = ("near", "far")[idx]

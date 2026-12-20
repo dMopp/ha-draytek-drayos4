@@ -113,12 +113,7 @@ rules:
     comment: Each config entry is one modem, a single static device.
   entity-category: done
   entity-device-class: done
-  entity-disabled-by-default:
-    status: exempt
-    comment: >-
-      Deliberate: every value of the modem's DSL status page is enabled, at the
-      owner's request. All values come from the same page in one poll, so the
-      extra entities cost no requests to the modem.
+  entity-disabled-by-default: done
   entity-translations: done
   exception-translations: done
   icon-translations:

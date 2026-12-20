@@ -27,6 +27,9 @@ type Value = StateType | datetime
 # Stream rows hold (downstream, upstream), end rows (near end, far end).
 # The near end is the modem, which measures the downstream.
 DOWN, UP, NEAR, FAR = 0, 1, 0, 1
+# The usual line quality counters; the other values of the DSL page exist
+# but start disabled.
+MAIN_COUNTERS = {"crc", "es", "ses", "uas"}
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -77,6 +80,7 @@ def _counter(key: str, row: str, idx: int, seconds: bool) -> VigorSensorDescript
         device_class=SensorDeviceClass.DURATION if seconds else None,
         state_class=SensorStateClass.TOTAL_INCREASING,
         entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=key.split("_")[0] in MAIN_COUNTERS,
     )
 
 
@@ -89,7 +93,10 @@ SENSORS: tuple[VigorSensorDescription, ...] = (
     ),
     *(
         VigorSensorDescription(
-            key=key, value=_raw(label), entity_category=EntityCategory.DIAGNOSTIC
+            key=key,
+            value=_raw(label),
+            entity_category=EntityCategory.DIAGNOSTIC,
+            entity_registry_enabled_default=False,
         )
         for key, label in (
             ("power_mode", "Power Mngt Mode"),
@@ -99,7 +106,10 @@ SENSORS: tuple[VigorSensorDescription, ...] = (
     ),
     *(
         VigorSensorDescription(
-            key=f"path_mode_{side}", value=_stream("Path Mode", idx), entity_category=EntityCategory.DIAGNOSTIC
+            key=f"path_mode_{side}",
+            value=_stream("Path Mode", idx),
+            entity_category=EntityCategory.DIAGNOSTIC,
+            entity_registry_enabled_default=False,
         )
         for side, idx in (("down", DOWN), ("up", UP))
     ),
@@ -117,6 +127,7 @@ SENSORS: tuple[VigorSensorDescription, ...] = (
             value=_stream("Interleave Depth", idx),
             state_class=SensorStateClass.MEASUREMENT,
             entity_category=EntityCategory.DIAGNOSTIC,
+            entity_registry_enabled_default=False,
         )
         for side, idx in (("down", DOWN), ("up", UP))
     ),
@@ -128,6 +139,7 @@ SENSORS: tuple[VigorSensorDescription, ...] = (
             value=_end(row, idx),
             state_class=SensorStateClass.MEASUREMENT,
             entity_category=EntityCategory.DIAGNOSTIC,
+            entity_registry_enabled_default=False,
         )
         for key, row in (("retx", "ReTx"), ("nfec", "NFEC"), ("rfec", "RFEC"), ("lysmb", "LYSMB"))
         for side, idx in (("near", NEAR), ("far", FAR))
