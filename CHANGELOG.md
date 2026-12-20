@@ -5,7 +5,7 @@ All notable changes to this integration. The format follows
 [Semantic Versioning](https://semver.org/). Each version's section is also its
 release note.
 
-## [Unreleased]
+## [0.2.1] - 2026-12-20
 
 ### Changed
 - README restructured; the description of the modem's web UI moved to [docs/API.md](docs/API.md).
@@ -31,6 +31,6 @@ release note.
 - Polls every 5 minutes, because the modem builds its DSL status page slowly.
 - Reboot button with the current configuration (not yet tested on a real modem).
 
-[Unreleased]: https://github.com/dMopp/ha-draytek-drayos4/compare/v0.2.0...HEAD
+[0.2.1]: https://github.com/dMopp/ha-draytek-drayos4/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/dMopp/ha-draytek-drayos4/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/dMopp/ha-draytek-drayos4/releases/tag/v0.1.0
