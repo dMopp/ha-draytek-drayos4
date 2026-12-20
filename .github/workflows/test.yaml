@@ -1,0 +1,63 @@
+name: "Tests"
+
+on:
+  push:
+    branches:
+      - "main"
+  pull_request:
+    branches:
+      - "main"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  pytest:
+    name: "Run Tests (${{ matrix.name }})"
+    runs-on: "ubuntu-latest"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Oldest supported Home Assistant, as in hacs.json and the README
+          # badge. pycares 5 breaks the aiodns it pins.
+          - name: "Home Assistant 2025.6"
+            python: "3.13"
+            install: "pytest-homeassistant-custom-component==0.13.251 pycares<5"
+          # Current Home Assistant: the test plugin pins its version, and
+          # Dependabot keeps requirements_test.txt up to date.
+          - name: "current Home Assistant"
+            python: "3.14"
+            install: "-r requirements_test.txt"
+    steps:
+      - name: "Checkout the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: "Set up Python"
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+          cache: "pip"
+
+      # The matrix value holds several arguments.
+      - name: "Install dependencies"
+        env:
+          INSTALL: ${{ matrix.install }}
+        run: |
+          read -ra args <<< "$INSTALL"
+          python3 -m pip install "${args[@]}"
+
+      # pytest-cov comes with the test plugin. The Silver tier of the quality
+      # scale asks for more than 95 %.
+      - name: "Run tests"
+        run: >-
+          python3 -m pytest tests/ -q
+          --cov=custom_components.draytek_drayos4
+          --cov-report=term-missing
+          --cov-fail-under=95

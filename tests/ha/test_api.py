@@ -6,6 +6,7 @@ after that redirect, and a logout. Pages are the redacted captures in
 tests/fixtures/. The client comes from async_create_client, so the cookie jar
 is the one the integration uses.
 """
+
 from __future__ import annotations
 
 import base64
@@ -15,12 +16,16 @@ from typing import Any
 
 from aiohttp import web
 from aiohttp.test_utils import TestServer
+from homeassistant.core import HomeAssistant
 import pytest
 
-from homeassistant.core import HomeAssistant
-
 from custom_components.draytek_drayos4 import async_create_client
-from custom_components.draytek_drayos4.api import DASHBOARD_EVERY, CannotConnect, InvalidAuth, VigorClient
+from custom_components.draytek_drayos4.api import (
+    DASHBOARD_EVERY,
+    CannotConnect,
+    InvalidAuth,
+    VigorClient,
+)
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 COOKIE = "SESSION_ID_VIGOR"
@@ -89,7 +94,9 @@ class FakeModem:
 
     async def _logout(self, request: web.Request) -> web.StreamResponse:
         self.requests.append("logout")
-        if (cookie := self._session(request, request.query.get("sFormAuthStr"))) is not None:
+        if (
+            cookie := self._session(request, request.query.get("sFormAuthStr"))
+        ) is not None:
             del self.sessions[cookie]
         return self._redirect("/weblogin.htm")
 
@@ -113,10 +120,17 @@ class FakeModem:
         if cookie is None:
             return self._redirect("/weblogin.htm")
         fid = self.rendered.pop(cookie, None)
-        if fid is None or fid not in PAGES or PAGES[fid][0] != request.path or fid in self.broken:
+        if (
+            fid is None
+            or fid not in PAGES
+            or PAGES[fid][0] != request.path
+            or fid in self.broken
+        ):
             return web.Response(text=UNRENDERED, content_type="text/html")
         page = (FIXTURES / PAGES[fid][1]).read_text(encoding="latin-1")
-        return web.Response(body=page.encode("latin-1"), content_type="text/html", charset="iso-8859-1")
+        return web.Response(
+            body=page.encode("latin-1"), content_type="text/html", charset="iso-8859-1"
+        )
 
     async def _reboot(self, request: web.Request) -> web.StreamResponse:
         self.requests.append("reboot")
@@ -145,7 +159,9 @@ async def modem() -> AsyncGenerator[tuple[FakeModem, TestServer]]:
     await server.close()
 
 
-async def _client(hass: HomeAssistant, server: TestServer, password: str = "secret") -> VigorClient:
+async def _client(
+    hass: HomeAssistant, server: TestServer, password: str = "secret"
+) -> VigorClient:
     data: dict[str, Any] = {
         "host": f"127.0.0.1:{server.port}",
         "ssl": False,
@@ -164,7 +180,11 @@ async def test_status(hass: HomeAssistant, modem: tuple[FakeModem, TestServer]) 
     assert dsl.status == "SHOWTIME"
     assert dsl.stream["Actual Rate"] == (100004, 40008)
     assert system is not None
-    assert (system.model, system.firmware, system.mac) == ("Vigor165", "4.2.7_MDM2", "00-1D-AA-00-00-01")
+    assert (system.model, system.firmware, system.mac) == (
+        "Vigor165",
+        "4.2.7_MDM2",
+        "00-1D-AA-00-00-01",
+    )
     # The uptimes come from the physical connection page of this poll.
     assert (system.uptime, system.line_uptime) == (54923, 54800)
     assert system.ports == {"LAN1": True, "LAN2": False}
@@ -172,12 +192,15 @@ async def test_status(hass: HomeAssistant, modem: tuple[FakeModem, TestServer]) 
     assert fake.sessions == {}
 
 
-async def test_dashboard_only_every_few_polls(hass: HomeAssistant, modem: tuple[FakeModem, TestServer]) -> None:
+async def test_dashboard_only_every_few_polls(
+    hass: HomeAssistant, modem: tuple[FakeModem, TestServer]
+) -> None:
     fake, server = modem
     client = await _client(hass, server)
     for _ in range(DASHBOARD_EVERY + 1):
         _dsl, system = await client.async_get_status()
-        assert system is not None and system.model == "Vigor165"
+        assert system is not None
+        assert system.model == "Vigor165"
     await client.async_close()
     assert fake.requests.count("dashboard") == 2
     assert fake.requests.count("page 2356") == DASHBOARD_EVERY + 1
@@ -185,7 +208,9 @@ async def test_dashboard_only_every_few_polls(hass: HomeAssistant, modem: tuple[
     assert fake.sessions == {}
 
 
-async def test_wrong_password(hass: HomeAssistant, modem: tuple[FakeModem, TestServer]) -> None:
+async def test_wrong_password(
+    hass: HomeAssistant, modem: tuple[FakeModem, TestServer]
+) -> None:
     fake, server = modem
     client = await _client(hass, server, password="wrong")
     with pytest.raises(InvalidAuth):
@@ -194,7 +219,9 @@ async def test_wrong_password(hass: HomeAssistant, modem: tuple[FakeModem, TestS
     assert fake.requests == ["login"]
 
 
-async def test_login_not_redirected(hass: HomeAssistant, modem: tuple[FakeModem, TestServer]) -> None:
+async def test_login_not_redirected(
+    hass: HomeAssistant, modem: tuple[FakeModem, TestServer]
+) -> None:
     fake, server = modem
     fake.login_status = 503
     client = await _client(hass, server)
@@ -203,7 +230,9 @@ async def test_login_not_redirected(hass: HomeAssistant, modem: tuple[FakeModem,
     await client.async_close()
 
 
-async def test_session_lost_during_poll(hass: HomeAssistant, modem: tuple[FakeModem, TestServer]) -> None:
+async def test_session_lost_during_poll(
+    hass: HomeAssistant, modem: tuple[FakeModem, TestServer]
+) -> None:
     fake, server = modem
     fake.expire_on = "2356"
     client = await _client(hass, server)
@@ -213,7 +242,9 @@ async def test_session_lost_during_poll(hass: HomeAssistant, modem: tuple[FakeMo
     assert fake.requests[-1] == "logout"
 
 
-async def test_unrendered_dsl_page(hass: HomeAssistant, modem: tuple[FakeModem, TestServer]) -> None:
+async def test_unrendered_dsl_page(
+    hass: HomeAssistant, modem: tuple[FakeModem, TestServer]
+) -> None:
     fake, server = modem
     fake.broken.add("2356")
     client = await _client(hass, server)
@@ -223,7 +254,9 @@ async def test_unrendered_dsl_page(hass: HomeAssistant, modem: tuple[FakeModem, 
     assert fake.sessions == {}
 
 
-async def test_without_dashboard(hass: HomeAssistant, modem: tuple[FakeModem, TestServer]) -> None:
+async def test_without_dashboard(
+    hass: HomeAssistant, modem: tuple[FakeModem, TestServer]
+) -> None:
     fake, server = modem
     fake.broken.add("1")
     client = await _client(hass, server)
@@ -235,7 +268,9 @@ async def test_without_dashboard(hass: HomeAssistant, modem: tuple[FakeModem, Te
     assert (system.uptime, system.line_uptime) == (54923, 54800)
 
 
-async def test_without_physical_connection(hass: HomeAssistant, modem: tuple[FakeModem, TestServer]) -> None:
+async def test_without_physical_connection(
+    hass: HomeAssistant, modem: tuple[FakeModem, TestServer]
+) -> None:
     fake, server = modem
     fake.broken.add("168")
     client = await _client(hass, server)
@@ -283,7 +318,9 @@ async def test_without_dashboard_and_physical_connection(
     assert system is None
 
 
-async def test_unreachable(hass: HomeAssistant, modem: tuple[FakeModem, TestServer]) -> None:
+async def test_unreachable(
+    hass: HomeAssistant, modem: tuple[FakeModem, TestServer]
+) -> None:
     _fake, server = modem
     client = await _client(hass, server)
     await server.close()
@@ -303,7 +340,9 @@ async def test_reboot(hass: HomeAssistant, modem: tuple[FakeModem, TestServer]) 
     assert fake.requests == ["login", "page 2201", "reboot"]
 
 
-async def test_reboot_rejected(hass: HomeAssistant, modem: tuple[FakeModem, TestServer]) -> None:
+async def test_reboot_rejected(
+    hass: HomeAssistant, modem: tuple[FakeModem, TestServer]
+) -> None:
     fake, server = modem
     fake.reboot_response = web.Response(status=500, text="no")
     client = await _client(hass, server)
@@ -313,7 +352,9 @@ async def test_reboot_rejected(hass: HomeAssistant, modem: tuple[FakeModem, Test
     assert fake.requests[-1] == "logout"
 
 
-async def test_reboot_connection_dropped(hass: HomeAssistant, modem: tuple[FakeModem, TestServer]) -> None:
+async def test_reboot_connection_dropped(
+    hass: HomeAssistant, modem: tuple[FakeModem, TestServer]
+) -> None:
     """A modem that goes down before it answers has most likely taken the request."""
     fake, server = modem
     fake.drop_reboot = True
@@ -323,7 +364,9 @@ async def test_reboot_connection_dropped(hass: HomeAssistant, modem: tuple[FakeM
     assert len(fake.reboots) == 1
 
 
-async def test_reboot_page_unusable(hass: HomeAssistant, modem: tuple[FakeModem, TestServer]) -> None:
+async def test_reboot_page_unusable(
+    hass: HomeAssistant, modem: tuple[FakeModem, TestServer]
+) -> None:
     fake, server = modem
     fake.broken.add("2201")
     client = await _client(hass, server)

@@ -1,0 +1,25 @@
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    # Leave new releases a week to be pulled if they turn out broken or malicious
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    # Leave new releases a week to be pulled if they turn out broken or malicious
+    cooldown:
+      default-days: 7
+    groups:
+      python:
+        patterns:
+          - "*"

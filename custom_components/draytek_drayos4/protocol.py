@@ -18,6 +18,7 @@ runs without either. Found against a Vigor 165, firmware 4.2.7_MDM2, on
 * Values sit in HTML tables, some only as literals in inline scripts
   (if('3'==3)document.write("VDSL2")). Pages are latin-1.
 """
+
 from __future__ import annotations
 
 import base64
@@ -34,7 +35,7 @@ PAGE_PATH = "/cgi-bin/V2X00.cgi"
 DASHBOARD_PATH = "/cgi-bin/cgidashboard.cgi"
 REBOOT_PATH = "/cgi-bin/reboot.cgi"
 LOGIN_PAGE = "weblogin"
-TOKEN_FIELD = "sFormAuthStr"
+TOKEN_FIELD = "sFormAuthStr"  # noqa: S105 - form field name, not a secret
 ENCODING = "latin-1"
 
 FID_DASHBOARD = "1"
@@ -43,14 +44,13 @@ FID_REBOOT = "2201"
 FID_DSL = "2356"
 
 # The alphabet and length the web UI uses for its own token.
-_TOKEN_CHARS = "ABCDEFGHJKMNPQRSTWXYZabcdefhijkmnprstwxyz2345678"
+_TOKEN_CHARS = "ABCDEFGHJKMNPQRSTWXYZabcdefhijkmnprstwxyz2345678"  # noqa: S105 - alphabet of the form token, not a secret
 TOKEN_LENGTH = 15
 
 # Never anything else: the same form reboots into factory defaults with
 # sReboot=Default.
 REBOOT_CURRENT = "Current"
 REBOOT_SCHEDULES = 4
-
 
 
 class ProtocolError(Exception):
@@ -103,7 +103,7 @@ class DslStatus:
     mode: str | None = None
     profile: str | None = None
     dsl_version: str | None = None
-    # (downstream, upstream); rates in kbit/s, margins in dB
+    # Pairs of downstream and upstream values; rates in kbit/s, margins in dB.
     stream: dict[str, tuple[Any, Any]] = field(default_factory=dict)
     # (near end, far end); counters, seconds, dB or bool for ON/OFF
     end: dict[str, tuple[Any, Any]] = field(default_factory=dict)
@@ -121,12 +121,12 @@ class SystemStatus:
     ports: dict[str, bool] = field(default_factory=dict)
 
 
-_SCRIPT = re.compile(r"<script[^>]*>(.*?)</script>", re.S | re.I)
+_SCRIPT = re.compile(r"<script[^>]*>(.*?)</script>", re.DOTALL | re.IGNORECASE)
 _SCRIPT_LITERAL = re.compile(r"if\('([^']*)'==")
 _TAG = re.compile(r"<[^>]+>")
 # Innermost rows only: an outer row that encloses a table is skipped.
-_ROW = re.compile(r"<tr[^>]*>((?:(?!<tr).)*?)</tr>", re.S | re.I)
-_CELL = re.compile(r"<td[^>]*>(.*?)</td>", re.S | re.I)
+_ROW = re.compile(r"<tr[^>]*>((?:(?!<tr).)*?)</tr>", re.DOTALL | re.IGNORECASE)
+_CELL = re.compile(r"<td[^>]*>(.*?)</td>", re.DOTALL | re.IGNORECASE)
 _TYPES = {"1": "ADSL2/2+", "3": "VDSL2"}
 _OPTION = {"ON": True, "OFF": False, "1": True, "0": False}
 _UNITS = {"Kbps", "dB", "s", ""}
@@ -177,9 +177,10 @@ def parse_dsl_status(page: str) -> DslStatus:
     end: dict[str, tuple[Any, Any]] = {}
     section: dict[str, tuple[Any, Any]] | None = None
     prefix = ""  # the ATU-C block repeats the ATU-R labels
-    for row in _rows(page):
+    for cells in _rows(page):
         # Rows start with empty indent cells; header rows have nothing else
         # before their column names.
+        row = cells
         while not row[0]:
             row = row[1:]
         label, rest = row[0], row[1:]
@@ -218,7 +219,7 @@ def parse_dsl_status(page: str) -> DslStatus:
 
 
 # The modem does not always pad minutes and seconds, e.g. "15:31:4".
-_HMS = re.compile(r"(?:(\d+)\s*d[a-z]*\s*)?(\d+):(\d{1,2}):(\d{1,2})", re.I)
+_HMS = re.compile(r"(?:(\d+)\s*d[a-z]*\s*)?(\d+):(\d{1,2}):(\d{1,2})", re.IGNORECASE)
 
 
 def parse_duration(value: str | None) -> int | None:
@@ -239,14 +240,20 @@ def parse_physical_connection(page: str) -> tuple[int | None, int | None]:
     if system is None:
         raise ProtocolError("physical connection page has no system uptime")
     line = _LINE_UPTIME.search(page)
-    return parse_duration(system.group(1)), parse_duration(line.group(1) if line else None)
+    return parse_duration(system.group(1)), parse_duration(
+        line.group(1) if line else None
+    )
 
 
-_MODEL = re.compile(r"if\('(\d+)'=='0'\)document\.write\(TR\(\"([^\"]+)\"\)\);else document\.write\(TR\(\"([^\"]+)\"\)\)")
+_MODEL = re.compile(
+    r"if\('(\d+)'=='0'\)document\.write\(TR\(\"([^\"]+)\"\)\);else document\.write\(TR\(\"([^\"]+)\"\)\)"
+)
 
 
 def _labelled(page: str, label: str) -> str | None:
-    match = re.search(re.escape(label) + r"(?:\"\))?\+?'?</td><td[^>]*>(?:&nbsp;)*([^<]*)<", page)
+    match = re.search(
+        re.escape(label) + r"(?:\"\))?\+?'?</td><td[^>]*>(?:&nbsp;)*([^<]*)<", page
+    )
     if match is None:
         return None
     return html.unescape(match.group(1)).strip() or None

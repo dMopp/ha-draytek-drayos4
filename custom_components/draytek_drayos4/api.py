@@ -1,4 +1,5 @@
 """Async client for the DrayOS 4.x web UI of a DrayTek Vigor."""
+
 from __future__ import annotations
 
 import asyncio
@@ -90,7 +91,7 @@ class VigorClient:
         *,
         params: dict[str, str] | None = None,
         data: dict[str, str] | None = None,
-        timeout: aiohttp.ClientTimeout = TIMEOUT,
+        timeout: aiohttp.ClientTimeout = TIMEOUT,  # noqa: ASYNC109 - passed on to aiohttp
     ) -> tuple[int, str, str]:
         """Status, Location header and body; redirects are not followed."""
         try:
@@ -125,7 +126,10 @@ class VigorClient:
             return
         try:
             await self._request(
-                "GET", LOGOUT_PATH, params={TOKEN_FIELD: self._token}, timeout=LOGOUT_TIMEOUT
+                "GET",
+                LOGOUT_PATH,
+                params={TOKEN_FIELD: self._token},
+                timeout=LOGOUT_TIMEOUT,
             )
         except CannotConnect as err:
             _LOGGER.debug("Logout failed: %s", err)
@@ -149,8 +153,12 @@ class VigorClient:
         path, query = page_request(fid, self._token)
         status, location, _body = await self._request("GET", path, params=query)
         if status != HTTPStatus.FOUND or not location or is_login_redirect(location):
-            raise CannotConnect(f"page {fid} answered HTTP {status} ({location or 'no redirect'})")
-        status, location, body = await self._request("GET", location if location.startswith("/") else f"/{location}")
+            raise CannotConnect(
+                f"page {fid} answered HTTP {status} ({location or 'no redirect'})"
+            )
+        status, location, body = await self._request(
+            "GET", location if location.startswith("/") else f"/{location}"
+        )
         if status != HTTPStatus.OK:
             raise CannotConnect(f"page {fid} answered HTTP {status} ({location})")
         return body
@@ -174,7 +182,9 @@ class VigorClient:
         self._polls += 1
         uptime = line_uptime = None
         try:
-            uptime, line_uptime = await self._parsed(FID_PHYSICAL, parse_physical_connection)
+            uptime, line_uptime = await self._parsed(
+                FID_PHYSICAL, parse_physical_connection
+            )
         except CannotConnect as err:
             _LOGGER.debug("Physical connection page failed: %s", err)
         if self._dashboard is None and uptime is None:
@@ -200,14 +210,21 @@ class VigorClient:
             except ProtocolError as err:
                 raise CannotConnect(f"reboot page: {err}") from err
             try:
-                status, location, _body = await self._request("POST", REBOOT_PATH, data=form)
+                status, location, _body = await self._request(
+                    "POST", REBOOT_PATH, data=form
+                )
             except CannotConnect as err:
                 # The request went out; a modem that drops the connection while
                 # going down has most likely accepted it.
-                _LOGGER.warning("No clean answer to the reboot request, assuming it was accepted: %s", err)
+                _LOGGER.warning(
+                    "No clean answer to the reboot request, assuming it was accepted: %s",
+                    err,
+                )
             else:
                 if status >= HTTPStatus.BAD_REQUEST or is_login_redirect(location):
-                    raise CannotConnect(f"reboot not accepted (HTTP {status} {location})")
+                    raise CannotConnect(
+                        f"reboot not accepted (HTTP {status} {location})"
+                    )
             # The session is gone with the reboot: forget it, so no logout is sent.
             self._forget_session()
             self._dashboard = None

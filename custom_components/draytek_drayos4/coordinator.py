@@ -1,4 +1,5 @@
 """Polls the DSL status page and the dashboard."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -13,7 +14,12 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 
 from .api import InvalidAuth, VigorClient, VigorError
-from .const import DOMAIN, LOGIN_REJECTIONS_BEFORE_REAUTH, SCAN_INTERVAL_SECONDS, SYNC_STATUS
+from .const import (
+    DOMAIN,
+    LOGIN_REJECTIONS_BEFORE_REAUTH,
+    SCAN_INTERVAL_SECONDS,
+    SYNC_STATUS,
+)
 from .protocol import DslStatus, SystemStatus
 
 _LOGGER = logging.getLogger(__name__)
@@ -57,7 +63,9 @@ def _since(seconds: int | None, previous: datetime | None) -> datetime | None:
 class VigorCoordinator(DataUpdateCoordinator[VigorData]):
     config_entry: VigorConfigEntry
 
-    def __init__(self, hass: HomeAssistant, entry: VigorConfigEntry, client: VigorClient) -> None:
+    def __init__(
+        self, hass: HomeAssistant, entry: VigorConfigEntry, client: VigorClient
+    ) -> None:
         super().__init__(
             hass,
             _LOGGER,
@@ -81,22 +89,32 @@ class VigorCoordinator(DataUpdateCoordinator[VigorData]):
                 # Start over once the reauth flow has reloaded the entry.
                 self._rejections.pop(entry_id, None)
                 raise ConfigEntryAuthFailed(
-                    translation_domain=DOMAIN, translation_key="login_rejected", translation_placeholders=error
+                    translation_domain=DOMAIN,
+                    translation_key="login_rejected",
+                    translation_placeholders=error,
                 ) from err
             self._rejections[entry_id] = rejections
             raise UpdateFailed(
-                translation_domain=DOMAIN, translation_key="login_rejected", translation_placeholders=error
+                translation_domain=DOMAIN,
+                translation_key="login_rejected",
+                translation_placeholders=error,
             ) from err
         except VigorError as err:
             raise UpdateFailed(
-                translation_domain=DOMAIN, translation_key="update_failed", translation_placeholders={"error": str(err)}
+                translation_domain=DOMAIN,
+                translation_key="update_failed",
+                translation_placeholders={"error": str(err)},
             ) from err
         self._rejections.pop(entry_id, None)
 
         data = VigorData(dsl=dsl, system=system)
         previous = self.data
         if system is not None:
-            data.booted_at = _since(system.uptime, previous.booted_at if previous else None)
+            data.booted_at = _since(
+                system.uptime, previous.booted_at if previous else None
+            )
             if data.synced:
-                data.line_up_since = _since(system.line_uptime, previous.line_up_since if previous else None)
+                data.line_up_since = _since(
+                    system.line_uptime, previous.line_up_since if previous else None
+                )
         return data

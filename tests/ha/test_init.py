@@ -1,9 +1,8 @@
 """Setup, entities, reauth after repeated login rejections, diagnostics."""
+
 from __future__ import annotations
 
 from unittest.mock import AsyncMock, patch
-
-import pytest
 
 from homeassistant.config_entries import SOURCE_IGNORE, SOURCE_REAUTH, ConfigEntryState
 from homeassistant.core import HomeAssistant
@@ -11,16 +10,24 @@ from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
+import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.draytek_drayos4.api import CannotConnect, InvalidAuth
-from custom_components.draytek_drayos4.const import DOMAIN, LOGIN_REJECTIONS_BEFORE_REAUTH
-from custom_components.draytek_drayos4.diagnostics import async_get_config_entry_diagnostics
+from custom_components.draytek_drayos4.const import (
+    DOMAIN,
+    LOGIN_REJECTIONS_BEFORE_REAUTH,
+)
+from custom_components.draytek_drayos4.diagnostics import (
+    async_get_config_entry_diagnostics,
+)
 
 from .conftest import ENTRY_DATA, HOST, MAC, system_status
 
 
-async def test_setup_creates_entities(hass: HomeAssistant, mock_status: AsyncMock, config_entry) -> None:
+async def test_setup_creates_entities(
+    hass: HomeAssistant, mock_status: AsyncMock, config_entry
+) -> None:
     config_entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
@@ -53,28 +60,40 @@ async def test_setup_creates_entities(hass: HomeAssistant, mock_status: AsyncMoc
         "sensor.draytek_vigor_dslam_vendor_id",
         "binary_sensor.draytek_vigor_trellis_near_end",
     } <= disabled
-    assert not {entity_id for entity_id in disabled if "_crc_" in entity_id or "_uas_" in entity_id}
+    assert not {
+        entity_id
+        for entity_id in disabled
+        if "_crc_" in entity_id or "_uas_" in entity_id
+    }
 
     assert await hass.config_entries.async_unload(config_entry.entry_id)
     assert config_entry.state is ConfigEntryState.NOT_LOADED
 
 
-async def test_dashboard_entities(hass: HomeAssistant, mock_status: AsyncMock, config_entry) -> None:
+async def test_dashboard_entities(
+    hass: HomeAssistant, mock_status: AsyncMock, config_entry
+) -> None:
     config_entry.add_to_hass(hass)
     await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
     now = dt_util.utcnow()
 
-    booted = dt_util.parse_datetime(hass.states.get("sensor.draytek_vigor_last_restart").state)
+    booted = dt_util.parse_datetime(
+        hass.states.get("sensor.draytek_vigor_last_restart").state
+    )
     assert abs((now - booted).total_seconds() - 1005454) < 5
-    synced = dt_util.parse_datetime(hass.states.get("sensor.draytek_vigor_dsl_connected_since").state)
+    synced = dt_util.parse_datetime(
+        hass.states.get("sensor.draytek_vigor_dsl_connected_since").state
+    )
     assert abs((now - synced).total_seconds() - 1005303) < 5
     assert hass.states.get("binary_sensor.draytek_vigor_lan1_link").state == "on"
     assert hass.states.get("binary_sensor.draytek_vigor_lan2_link").state == "off"
 
     # async_get_device is deprecated from 2026.10 on; this lookup works on all
     # supported versions.
-    [device] = dr.async_entries_for_config_entry(dr.async_get(hass), config_entry.entry_id)
+    [device] = dr.async_entries_for_config_entry(
+        dr.async_get(hass), config_entry.entry_id
+    )
     assert (DOMAIN, config_entry.entry_id) in device.identifiers
     assert (device.model, device.sw_version) == ("Vigor165", "4.2.7_MDM2")
     assert (dr.CONNECTION_NETWORK_MAC, "00:1d:aa:00:00:01") in device.connections
@@ -83,7 +102,12 @@ async def test_dashboard_entities(hass: HomeAssistant, mock_status: AsyncMock, c
     # The next poll moves "now - uptime" by a few seconds; the timestamp stays.
     await config_entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
-    assert dt_util.parse_datetime(hass.states.get("sensor.draytek_vigor_last_restart").state) == booted
+    assert (
+        dt_util.parse_datetime(
+            hass.states.get("sensor.draytek_vigor_last_restart").state
+        )
+        == booted
+    )
 
 
 async def test_without_dashboard(
@@ -128,7 +152,10 @@ async def test_partial_dashboard_is_unknown(
 
 @pytest.mark.parametrize(
     ("error", "key"),
-    [(CannotConnect("timeout"), "update_failed"), (InvalidAuth("rid 0001"), "login_rejected")],
+    [
+        (CannotConnect("timeout"), "update_failed"),
+        (InvalidAuth("rid 0001"), "login_rejected"),
+    ],
 )
 async def test_poll_errors_are_translated(
     hass: HomeAssistant, mock_status: AsyncMock, config_entry, error, key
@@ -202,7 +229,9 @@ async def test_one_rejection_does_not_ask_for_a_password(
     assert not hass.config_entries.flow.async_progress_by_handler(config_entry.domain)
 
 
-async def test_diagnostics_redact_login(hass: HomeAssistant, mock_status: AsyncMock, config_entry) -> None:
+async def test_diagnostics_redact_login(
+    hass: HomeAssistant, mock_status: AsyncMock, config_entry
+) -> None:
     config_entry.add_to_hass(hass)
     await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
@@ -214,7 +243,9 @@ async def test_diagnostics_redact_login(hass: HomeAssistant, mock_status: AsyncM
     assert diag["status"]["system"]["mac"] == "**REDACTED**"
 
 
-async def test_reboot_failure_is_translated(hass: HomeAssistant, mock_status: AsyncMock, config_entry) -> None:
+async def test_reboot_failure_is_translated(
+    hass: HomeAssistant, mock_status: AsyncMock, config_entry
+) -> None:
     config_entry.add_to_hass(hass)
     await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
@@ -227,7 +258,10 @@ async def test_reboot_failure_is_translated(hass: HomeAssistant, mock_status: As
         pytest.raises(HomeAssistantError) as err,
     ):
         await hass.services.async_call(
-            "button", "press", {"entity_id": "button.draytek_vigor_reboot_modem"}, blocking=True
+            "button",
+            "press",
+            {"entity_id": "button.draytek_vigor_reboot_modem"},
+            blocking=True,
         )
     assert err.value.translation_domain == DOMAIN
     assert err.value.translation_key == "reboot_failed"
@@ -238,11 +272,16 @@ async def test_reboot_failure_is_translated(hass: HomeAssistant, mock_status: As
 # with the dashboard switches them to the modem's MAC.
 
 
-async def test_legacy_entry_moves_to_the_mac(hass: HomeAssistant, mock_status: AsyncMock, legacy_entry) -> None:
+async def test_legacy_entry_moves_to_the_mac(
+    hass: HomeAssistant, mock_status: AsyncMock, legacy_entry
+) -> None:
     legacy_entry.add_to_hass(hass)
     registry = er.async_get(hass)
     old = registry.async_get_or_create(
-        "sensor", DOMAIN, f"{legacy_entry.entry_id}_line_status", config_entry=legacy_entry,
+        "sensor",
+        DOMAIN,
+        f"{legacy_entry.entry_id}_line_status",
+        config_entry=legacy_entry,
         suggested_object_id="draytek_vigor_line_status",
     )
 
@@ -252,9 +291,14 @@ async def test_legacy_entry_moves_to_the_mac(hass: HomeAssistant, mock_status: A
     assert legacy_entry.unique_id == MAC
     assert legacy_entry.data == ENTRY_DATA
     # Entities and the device hang on the entry ID: same entity, same history.
-    assert registry.async_get(old.entity_id).unique_id == f"{legacy_entry.entry_id}_line_status"
+    assert (
+        registry.async_get(old.entity_id).unique_id
+        == f"{legacy_entry.entry_id}_line_status"
+    )
     assert hass.states.get(old.entity_id).state == "SHOWTIME"
-    [device] = dr.async_entries_for_config_entry(dr.async_get(hass), legacy_entry.entry_id)
+    [device] = dr.async_entries_for_config_entry(
+        dr.async_get(hass), legacy_entry.entry_id
+    )
     assert device.identifiers == {(DOMAIN, legacy_entry.entry_id)}
 
     await hass.config_entries.async_reload(legacy_entry.entry_id)
@@ -284,13 +328,17 @@ async def test_legacy_entry_replaces_an_ignored_discovery(
     hass: HomeAssistant, mock_status: AsyncMock, legacy_entry
 ) -> None:
     """The user ignored a discovery of their own modem (say, at a new address)."""
-    ignored = MockConfigEntry(domain=DOMAIN, unique_id=MAC, source=SOURCE_IGNORE, data={})
+    ignored = MockConfigEntry(
+        domain=DOMAIN, unique_id=MAC, source=SOURCE_IGNORE, data={}
+    )
     ignored.add_to_hass(hass)
     legacy_entry.add_to_hass(hass)
     await hass.config_entries.async_setup(legacy_entry.entry_id)
     await hass.async_block_till_done()
     assert legacy_entry.unique_id == MAC
-    assert hass.config_entries.async_entries(DOMAIN, include_ignore=True) == [legacy_entry]
+    assert hass.config_entries.async_entries(DOMAIN, include_ignore=True) == [
+        legacy_entry
+    ]
 
 
 async def test_legacy_entry_without_dashboard_keeps_its_host(
@@ -305,12 +353,18 @@ async def test_legacy_entry_without_dashboard_keeps_its_host(
 
 
 async def test_same_modem_twice_keeps_both_entries(
-    hass: HomeAssistant, mock_status: AsyncMock, config_entry, caplog: pytest.LogCaptureFixture
+    hass: HomeAssistant,
+    mock_status: AsyncMock,
+    config_entry,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Set up by IP and by host name with 1.0.x: the second one cannot take the MAC."""
     config_entry.add_to_hass(hass)
     twin = MockConfigEntry(
-        domain=DOMAIN, unique_id="vigor.lan", data={**ENTRY_DATA, "host": "vigor.lan"}, title="Vigor vigor.lan"
+        domain=DOMAIN,
+        unique_id="vigor.lan",
+        data={**ENTRY_DATA, "host": "vigor.lan"},
+        title="Vigor vigor.lan",
     )
     twin.add_to_hass(hass)
     await hass.config_entries.async_setup(twin.entry_id)
@@ -333,12 +387,21 @@ async def test_same_modem_twice_keeps_both_entries(
     ],
 )
 async def test_disabled_line_value_once_enabled(
-    hass: HomeAssistant, mock_status: AsyncMock, config_entry, entity_id: str, key: str, state: str
+    hass: HomeAssistant,
+    mock_status: AsyncMock,
+    config_entry,
+    entity_id: str,
+    key: str,
+    state: str,
 ) -> None:
     config_entry.add_to_hass(hass)
     domain, object_id = entity_id.split(".")
     er.async_get(hass).async_get_or_create(
-        domain, DOMAIN, f"{config_entry.entry_id}_{key}", config_entry=config_entry, suggested_object_id=object_id
+        domain,
+        DOMAIN,
+        f"{config_entry.entry_id}_{key}",
+        config_entry=config_entry,
+        suggested_object_id=object_id,
     )
     await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()

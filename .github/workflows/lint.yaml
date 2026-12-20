@@ -1,0 +1,67 @@
+name: "Lint"
+
+on:
+  push:
+    branches:
+      - "main"
+  pull_request:
+    branches:
+      - "main"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ruff:
+    name: "Ruff"
+    runs-on: "ubuntu-latest"
+    steps:
+      - name: "Checkout the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: "Set up Python"
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+          cache: "pip"
+
+      - name: "Install requirements"
+        run: python3 -m pip install -r requirements_lint.txt
+
+      - name: "Lint"
+        run: python3 -m ruff check .
+
+      - name: "Format"
+        run: python3 -m ruff format . --check --diff
+
+  mypy:
+    name: "Typing (mypy strict)"
+    runs-on: "ubuntu-latest"
+    steps:
+      - name: "Checkout the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: "Set up Python"
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: "pip"
+
+      # Against the oldest supported Home Assistant: the config flow builds its
+      # forms with voluptuous, which 2025.6 types. From 2026.x on Home
+      # Assistant validates with probatio and only aliases the voluptuous
+      # import at runtime. pycares 5 breaks the aiodns that 2025.6 pins.
+      - name: "Install requirements"
+        run: python3 -m pip install pytest-homeassistant-custom-component==0.13.251 "pycares<5" -r requirements_typing.txt
+
+      # Settings in pyproject.toml.
+      - name: "Type check"
+        run: python3 -m mypy

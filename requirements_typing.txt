@@ -1,0 +1,2 @@
+# mypy runs against the oldest supported Home Assistant, see lint.yaml.
+mypy==2.5.0

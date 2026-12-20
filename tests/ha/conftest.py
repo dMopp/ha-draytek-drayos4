@@ -2,6 +2,7 @@
 
 tests/test_protocol.py does not use them and still runs with plain pytest.
 """
+
 from __future__ import annotations
 
 from collections.abc import Generator
@@ -16,12 +17,18 @@ from custom_components.draytek_drayos4.protocol import DslStatus, SystemStatus
 HOST = "192.168.1.2"
 # Placeholder with a DrayTek prefix, as in the fixtures; format_mac() spelling.
 MAC = "00:1d:aa:00:00:01"
-ENTRY_DATA = {"host": HOST, "ssl": True, "verify_ssl": False, "username": "admin", "password": "secret"}
+ENTRY_DATA = {
+    "host": HOST,
+    "ssl": True,
+    "verify_ssl": False,
+    "username": "admin",
+    "password": "secret",
+}
 
 
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations):
-    yield
+    return
 
 
 def synced_status() -> DslStatus:
@@ -81,16 +88,23 @@ def mock_status(dashboard) -> Generator[AsyncMock]:
     async def get_status(_client) -> tuple[DslStatus, SystemStatus | None]:
         return await dsl(), dashboard["system"]
 
-    with patch("custom_components.draytek_drayos4.api.VigorClient.async_get_status", new=get_status):
+    with patch(
+        "custom_components.draytek_drayos4.api.VigorClient.async_get_status",
+        new=get_status,
+    ):
         yield dsl
 
 
 @pytest.fixture
 def config_entry() -> MockConfigEntry:
-    return MockConfigEntry(domain=DOMAIN, unique_id=MAC, data=dict(ENTRY_DATA), title=f"Vigor {HOST}")
+    return MockConfigEntry(
+        domain=DOMAIN, unique_id=MAC, data=dict(ENTRY_DATA), title=f"Vigor {HOST}"
+    )
 
 
 @pytest.fixture
 def legacy_entry() -> MockConfigEntry:
     """An entry set up without the dashboard: keyed by host."""
-    return MockConfigEntry(domain=DOMAIN, unique_id=HOST, data=dict(ENTRY_DATA), title=f"Vigor {HOST}")
+    return MockConfigEntry(
+        domain=DOMAIN, unique_id=HOST, data=dict(ENTRY_DATA), title=f"Vigor {HOST}"
+    )

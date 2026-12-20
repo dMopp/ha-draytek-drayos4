@@ -2,6 +2,7 @@
 
 The fixtures are real pages with invented line values, MAC and addresses.
 """
+
 from __future__ import annotations
 
 import base64
@@ -53,14 +54,16 @@ def test_new_token() -> None:
 
 
 @pytest.mark.parametrize(
-    ("fid", "path"), [("2356", "/cgi-bin/V2X00.cgi"), ("1", "/cgi-bin/cgidashboard.cgi")]
+    ("fid", "path"),
+    [("2356", "/cgi-bin/V2X00.cgi"), ("1", "/cgi-bin/cgidashboard.cgi")],
 )
 def test_page_request(fid: str, path: str) -> None:
     assert page_request(fid, "T") == (path, {TOKEN_FIELD: "T", "fid": fid})
 
 
 @pytest.mark.parametrize(
-    ("location", "expected"), [("/weblogin.htm", True), ("/", False), ("/doc/dslstatus.sht", False)]
+    ("location", "expected"),
+    [("/weblogin.htm", True), ("/", False), ("/doc/dslstatus.sht", False)],
 )
 def test_is_login_redirect(location: str, expected: bool) -> None:
     assert is_login_redirect(location) is expected
@@ -177,7 +180,10 @@ def test_dashboard() -> None:
 
 
 def test_dashboard_vigor166() -> None:
-    page = DASHBOARD.replace("if('0'=='0')document.write(TR(\"Vigor165\"))", "if('1'=='0')document.write(TR(\"Vigor165\"))")
+    page = DASHBOARD.replace(
+        "if('0'=='0')document.write(TR(\"Vigor165\"))",
+        "if('1'=='0')document.write(TR(\"Vigor165\"))",
+    )
     assert parse_dashboard(page).model == "Vigor166"
 
 
@@ -208,7 +214,7 @@ def test_reboot_form_keeps_configuration_and_schedule() -> None:
 
 def test_reboot_form_never_factory_defaults() -> None:
     # The page offers both; the form must only ever carry the current configuration.
-    assert 'value=Default' in REBOOT
+    assert "value=Default" in REBOOT
     assert reboot_form(REBOOT, "T")["sReboot"] == "Current"
 
 

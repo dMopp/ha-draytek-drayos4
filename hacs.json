@@ -1,6 +1,8 @@
 {
   "name": "DrayTek Vigor (DrayOS 4)",
   "homeassistant": "2025.6.0",
+  "content_in_root": false,
+  "render_readme": true,
   "zip_release": true,
   "filename": "draytek_drayos4.zip"
 }

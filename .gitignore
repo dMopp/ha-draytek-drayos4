@@ -1,5 +1,22 @@
+# Python
 __pycache__/
-*.pyc
+*.py[cod]
+
+# Tests and tools
 .pytest_cache/
 .coverage
+.coverage.*
+htmlcov/
 .mypy_cache/
+.ruff_cache/
+
+# Environments
+.venv/
+venv/
+
+# Local agent instructions
+.claude/
+AGENTS.md
+CLAUDE.md
+
+.DS_Store

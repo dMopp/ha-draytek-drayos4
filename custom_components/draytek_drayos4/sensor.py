@@ -1,4 +1,5 @@
 """DSL line and system sensors."""
+
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -80,16 +81,26 @@ def _counter(key: str, row: str, idx: int, seconds: bool) -> VigorSensorDescript
         device_class=SensorDeviceClass.DURATION if seconds else None,
         state_class=SensorStateClass.TOTAL_INCREASING,
         entity_category=EntityCategory.DIAGNOSTIC,
-        entity_registry_enabled_default=key.split("_")[0] in MAIN_COUNTERS,
+        entity_registry_enabled_default=key.split("_", maxsplit=1)[0] in MAIN_COUNTERS,
     )
 
 
 SENSORS: tuple[VigorSensorDescription, ...] = (
     VigorSensorDescription(key="line_status", value=lambda d: d.dsl.status),
-    VigorSensorDescription(key="mode", value=lambda d: d.dsl.mode, entity_category=EntityCategory.DIAGNOSTIC),
-    VigorSensorDescription(key="profile", value=lambda d: d.dsl.profile, entity_category=EntityCategory.DIAGNOSTIC),
     VigorSensorDescription(
-        key="dsl_version", value=lambda d: d.dsl.dsl_version, entity_category=EntityCategory.DIAGNOSTIC
+        key="mode",
+        value=lambda d: d.dsl.mode,
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    VigorSensorDescription(
+        key="profile",
+        value=lambda d: d.dsl.profile,
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    VigorSensorDescription(
+        key="dsl_version",
+        value=lambda d: d.dsl.dsl_version,
+        entity_category=EntityCategory.DIAGNOSTIC,
     ),
     *(
         VigorSensorDescription(
@@ -141,7 +152,12 @@ SENSORS: tuple[VigorSensorDescription, ...] = (
             entity_category=EntityCategory.DIAGNOSTIC,
             entity_registry_enabled_default=False,
         )
-        for key, row in (("retx", "ReTx"), ("nfec", "NFEC"), ("rfec", "RFEC"), ("lysmb", "LYSMB"))
+        for key, row in (
+            ("retx", "ReTx"),
+            ("nfec", "NFEC"),
+            ("rfec", "RFEC"),
+            ("lysmb", "LYSMB"),
+        )
         for side, idx in (("near", NEAR), ("far", FAR))
     ),
     *(
@@ -183,7 +199,9 @@ SYSTEM_SENSORS: tuple[VigorSensorDescription, ...] = (
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: VigorConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
+    hass: HomeAssistant,
+    entry: VigorConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     coordinator = entry.runtime_data
     entities: list[SensorEntity] = [VigorSensor(coordinator, d) for d in SENSORS]
@@ -195,11 +213,12 @@ async def async_setup_entry(
 class VigorSensor(VigorEntity, SensorEntity):
     entity_description: VigorSensorDescription
 
-    def __init__(self, coordinator: VigorCoordinator, description: VigorSensorDescription) -> None:
+    def __init__(
+        self, coordinator: VigorCoordinator, description: VigorSensorDescription
+    ) -> None:
         super().__init__(coordinator, description.key)
         self.entity_description = description
 
     @property
     def native_value(self) -> Value:
         return self.entity_description.value(self.coordinator.data)
-
