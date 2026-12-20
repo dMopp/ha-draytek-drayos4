@@ -1,19 +1,19 @@
-# DrayTek Vigor 165 for Home Assistant
+# DrayTek Vigor (DrayOS 4) for Home Assistant
 
 [![Home Assistant 2025.6+](https://img.shields.io/badge/Home%20Assistant-2025.6%2B-18BCF2?style=for-the-badge&logo=homeassistant&logoColor=white)](https://www.home-assistant.io/)
-[![Checks](https://img.shields.io/github/actions/workflow/status/dMopp/ha-draytek-vigor165/validate.yml?branch=main&style=for-the-badge&label=checks)](https://github.com/dMopp/ha-draytek-vigor165/actions/workflows/validate.yml)
-[![License](https://img.shields.io/github/license/dMopp/ha-draytek-vigor165?style=for-the-badge&color=9333EA)](LICENSE)
+[![Checks](https://img.shields.io/github/actions/workflow/status/dMopp/ha-draytek-drayos4/validate.yml?branch=main&style=for-the-badge&label=checks)](https://github.com/dMopp/ha-draytek-drayos4/actions/workflows/validate.yml)
+[![License](https://img.shields.io/github/license/dMopp/ha-draytek-drayos4?style=for-the-badge&color=9333EA)](LICENSE)
 ![AI assisted](https://img.shields.io/badge/AI-assisted-8B5CF6?style=for-the-badge)
 
-Shows a **DrayTek Vigor 165** VDSL2 modem (DrayOS firmware 4.x) in Home
-Assistant: DSL sync, sync and attainable rates, SNR margin, attenuation, the
+Shows a **DrayTek Vigor DSL modem with DrayOS firmware 4.x** in Home
+Assistant, so far tested only on a **Vigor 165**: DSL sync, sync and attainable rates, SNR margin, attenuation, the
 line error counters, uptime, DSL connection time and LAN port links, plus a
 button to reboot the modem. Set up in the UI with host, user and password; no
 SNMP, no YAML.
 
 This is a fork of [skornehl/ha-draytek-vigor](https://github.com/skornehl/ha-draytek-vigor),
-which covers the Vigor 167 with its Linux firmware 5.x. The Vigor 165 runs the
-older DrayOS and has a different web UI, so the part that talks to the modem
+which covers the Vigor 167 with its Linux firmware 5.x. Modems like the
+Vigor 165 run the older DrayOS and have a different web UI, so the part that talks to the modem
 is new; the Home Assistant side comes from the original. For a Vigor 167, use
 the original.
 
@@ -21,8 +21,9 @@ the original.
 > was run against a Vigor 165 with firmware 4.2.7_MDM2 on a synced VDSL2 17a
 > line over HTTPS: login, logout and every value it reads were checked there,
 > and the pages it reads (with invented values) are the test fixtures. **The
-> reboot button has not been tried on a real modem yet.** The Vigor 166 runs
-> the same firmware family and may work, but is untested.
+> reboot button has not been tried on a real modem yet.** Other DrayOS 4
+> modems such as the Vigor 166 may work if their web UI has the same pages, but
+> are untested.
 
 ## Requirements
 
@@ -35,9 +36,9 @@ the original.
 ## Installation
 
 1. In HACS, open the menu, choose **Custom repositories** and add
-   `https://github.com/dMopp/ha-draytek-vigor165` as an **Integration**.
-2. Install **DrayTek Vigor 165** and restart Home Assistant.
-3. **Settings → Devices & services → Add integration → DrayTek Vigor 165**,
+   `https://github.com/dMopp/ha-draytek-drayos4` as an **Integration**.
+2. Install **DrayTek Vigor (DrayOS 4)** and restart Home Assistant.
+3. **Settings → Devices & services → Add integration → DrayTek Vigor (DrayOS 4)**,
    then enter host, username and password.
 
 Leave **Verify the certificate** off: the modem's certificate is self-signed.
@@ -63,7 +64,7 @@ integration allows for this connection alone.
 | HEC errors, loss of signal, frame, power and cell delineation (near/far end) | Diagnostic counters, disabled by default |
 | Reboot modem (button) | Reboots with the current configuration (never factory defaults). **Untested**, see Status |
 
-Near end is the downstream side, far end the upstream side. The Vigor 165 has
+Near end is the downstream side, far end the upstream side. DrayOS 4 shows
 no CPU, memory or port speed values, so those entities of the Vigor 167
 version are not here.
 
@@ -107,7 +108,7 @@ the values are parsed from the HTML. [AGENTS.md](AGENTS.md) has the details.
 
 ```bash
 pip install pytest-homeassistant-custom-component mypy
-pytest tests --cov=custom_components.draytek_vigor165
+pytest tests --cov=custom_components.draytek_drayos4
 mypy
 ```
 

@@ -2,4 +2,5 @@ This integration is a fork of ha-draytek-vigor by Sebastian Kornehl
 (https://github.com/skornehl/ha-draytek-vigor), licensed under the MIT
 License. The Home Assistant side (config flow, coordinator, entities,
 diagnostics, tests) comes from there. The modem client (api.py,
-protocol.py) was rewritten for the DrayOS 4.x web UI of the Vigor 165.
+protocol.py) was rewritten for the DrayOS 4.x web UI, as found on a
+Vigor 165.

@@ -11,8 +11,8 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.draytek_vigor165.api import CannotConnect, InvalidAuth
-from custom_components.draytek_vigor165.const import DOMAIN
+from custom_components.draytek_drayos4.api import CannotConnect, InvalidAuth
+from custom_components.draytek_drayos4.const import DOMAIN
 
 from .conftest import ENTRY_DATA, HOST, MAC, synced_status
 
@@ -458,7 +458,7 @@ async def test_reconfigure_legacy_entry_replaces_an_ignored_discovery(
 async def test_client_follows_ssl(hass: HomeAssistant, data: dict, scheme: str, verify: bool | None) -> None:
     import ssl
 
-    from custom_components.draytek_vigor165 import async_create_client
+    from custom_components.draytek_drayos4 import async_create_client
 
     client = await async_create_client(
         hass, {"host": HOST, "username": "a", "password": "b", **data}, auto_cleanup=False

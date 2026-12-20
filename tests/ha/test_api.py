@@ -19,8 +19,8 @@ import pytest
 
 from homeassistant.core import HomeAssistant
 
-from custom_components.draytek_vigor165 import async_create_client
-from custom_components.draytek_vigor165.api import DASHBOARD_EVERY, CannotConnect, InvalidAuth, VigorClient
+from custom_components.draytek_drayos4 import async_create_client
+from custom_components.draytek_drayos4.api import DASHBOARD_EVERY, CannotConnect, InvalidAuth, VigorClient
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 COOKIE = "SESSION_ID_VIGOR"

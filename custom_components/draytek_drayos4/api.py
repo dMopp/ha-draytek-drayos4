@@ -1,4 +1,4 @@
-"""Async client for the web UI of a Vigor 165."""
+"""Async client for the DrayOS 4.x web UI of a DrayTek Vigor."""
 from __future__ import annotations
 
 import asyncio

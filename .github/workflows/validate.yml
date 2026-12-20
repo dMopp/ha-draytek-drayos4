@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # No ignored checks: the HACS default list only takes a run without
-      # them. The brands check finds custom_components/draytek_vigor165/brand/.
+      # them. The brands check finds custom_components/draytek_drayos4/brand/.
       - name: HACS validation
         uses: hacs/action@main
         with:
@@ -53,7 +53,7 @@ jobs:
       # tier of the quality scale asks for more than 95 %.
       - run: >-
           pytest -q tests
-          --cov=custom_components.draytek_vigor165
+          --cov=custom_components.draytek_drayos4
           --cov-report=term-missing
           --cov-fail-under=95
 

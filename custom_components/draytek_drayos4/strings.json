@@ -3,7 +3,7 @@
     "flow_title": "Vigor {host}",
     "step": {
       "user": {
-        "title": "DrayTek Vigor 165",
+        "title": "DrayTek Vigor (DrayOS 4)",
         "description": "Web login of the modem.",
         "data": {
           "host": "Host",
@@ -21,7 +21,7 @@
         }
       },
       "discovery_confirm": {
-        "title": "DrayTek Vigor 165",
+        "title": "DrayTek Vigor (DrayOS 4)",
         "description": "Found a DrayTek device at {host}. Enter the web login of the modem to add it.",
         "data": {
           "ssl": "Use HTTPS",
@@ -37,7 +37,7 @@
         }
       },
       "reauth_confirm": {
-        "title": "DrayTek Vigor 165",
+        "title": "DrayTek Vigor (DrayOS 4)",
         "description": "The login was rejected.",
         "data": {
           "username": "Username",
@@ -49,7 +49,7 @@
         }
       },
       "reconfigure": {
-        "title": "DrayTek Vigor 165",
+        "title": "DrayTek Vigor (DrayOS 4)",
         "description": "Change the address or HTTPS. Username and password stay as they are.",
         "data": {
           "host": "Host",

@@ -1,4 +1,4 @@
-"""Web UI of a DrayTek Vigor 165 (DrayOS 4.x): requests and HTML parsing.
+"""Web UI of a DrayTek Vigor with DrayOS 4.x: requests and HTML parsing.
 
 Pure functions only - no Home Assistant, no aiohttp - so tests/test_protocol.py
 runs without either. Found against a Vigor 165, firmware 4.2.7_MDM2, on

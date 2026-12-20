@@ -1,7 +1,7 @@
-"""Constants for DrayTek Vigor 165."""
+"""Constants for DrayTek Vigor modems with DrayOS 4."""
 from __future__ import annotations
 
-DOMAIN = "draytek_vigor165"
+DOMAIN = "draytek_drayos4"
 DEFAULT_HOST = "192.168.1.1"
 DEFAULT_USERNAME = "admin"
 # The modem answers HTTPS with its own self-signed certificate.

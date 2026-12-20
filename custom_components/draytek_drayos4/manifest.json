@@ -1,6 +1,6 @@
 {
-  "domain": "draytek_vigor165",
-  "name": "DrayTek Vigor 165",
+  "domain": "draytek_drayos4",
+  "name": "DrayTek Vigor (DrayOS 4)",
   "categories": [
     "computers_network.routers_network"
   ],
@@ -22,10 +22,10 @@
       "macaddress": "1449BC*"
     }
   ],
-  "documentation": "https://github.com/dMopp/ha-draytek-vigor165",
+  "documentation": "https://github.com/dMopp/ha-draytek-drayos4",
   "integration_type": "device",
   "iot_class": "local_polling",
-  "issue_tracker": "https://github.com/dMopp/ha-draytek-vigor165/issues",
+  "issue_tracker": "https://github.com/dMopp/ha-draytek-drayos4/issues",
   "requirements": [],
   "version": "0.1.0"
 }

@@ -10,8 +10,8 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.draytek_vigor165.const import DOMAIN
-from custom_components.draytek_vigor165.protocol import DslStatus, SystemStatus
+from custom_components.draytek_drayos4.const import DOMAIN
+from custom_components.draytek_drayos4.protocol import DslStatus, SystemStatus
 
 HOST = "192.168.1.2"
 # Placeholder with a DrayTek prefix, as in the fixtures; format_mac() spelling.
@@ -67,7 +67,7 @@ def mock_status(dashboard) -> Generator[AsyncMock]:
     async def get_status(_client) -> tuple[DslStatus, SystemStatus | None]:
         return await dsl(), dashboard["system"]
 
-    with patch("custom_components.draytek_vigor165.api.VigorClient.async_get_status", new=get_status):
+    with patch("custom_components.draytek_drayos4.api.VigorClient.async_get_status", new=get_status):
         yield dsl
 
 

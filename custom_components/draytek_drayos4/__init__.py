@@ -1,4 +1,4 @@
-"""DrayTek Vigor 165: DSL line values of a Vigor 165 modem (DrayOS 4.x)."""
+"""DrayTek Vigor with DrayOS 4.x: DSL line values of the modem (tested on a Vigor 165)."""
 from __future__ import annotations
 
 from collections.abc import Mapping

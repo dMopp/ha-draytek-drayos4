@@ -1,6 +1,6 @@
 {
-  "name": "DrayTek Vigor 165",
+  "name": "DrayTek Vigor (DrayOS 4)",
   "homeassistant": "2025.6.0",
   "zip_release": true,
-  "filename": "draytek_vigor165.zip"
+  "filename": "draytek_drayos4.zip"
 }

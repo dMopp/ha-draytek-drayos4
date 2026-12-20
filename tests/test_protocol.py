@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from custom_components.draytek_vigor165.protocol import (
+from custom_components.draytek_drayos4.protocol import (
     REBOOT_CURRENT,
     TOKEN_FIELD,
     TOKEN_LENGTH,

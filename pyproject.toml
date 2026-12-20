@@ -9,7 +9,7 @@ testpaths = ["tests"]
 [tool.mypy]
 # mypy --strict for the integration (quality scale rule strict-typing); CI runs
 # it against the oldest supported Home Assistant, see validate.yml.
-files = ["custom_components/draytek_vigor165"]
+files = ["custom_components/draytek_drayos4"]
 explicit_package_bases = true
 strict = true
 warn_unreachable = true

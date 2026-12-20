@@ -1,7 +1,7 @@
 # AGENTS.md
 
-Home Assistant custom integration (HACS) for the DrayTek Vigor 165 VDSL2
-modem (DrayOS firmware 4.x). Fork of skornehl/ha-draytek-vigor, which covers
+Home Assistant custom integration (HACS) for DrayTek Vigor DSL modems with
+DrayOS firmware 4.x, so far tested only on a Vigor 165. Fork of skornehl/ha-draytek-vigor, which covers
 the Vigor 167 with its Linux firmware 5.x; see NOTICE.
 
 ## Rules
@@ -23,10 +23,10 @@ the Vigor 167 with its Linux firmware 5.x; see NOTICE.
 ## This repository
 
 - Releases: tag `vX.Y.Z` with the same version in `manifest.json`.
-  `.github/workflows/release.yml` attaches `draytek_vigor165.zip` (the
+  `.github/workflows/release.yml` attaches `draytek_drayos4.zip` (the
   integration directory, files in the ZIP root); `hacs.json` sets
   `zip_release`.
-- `custom_components/draytek_vigor165/protocol.py` holds the form encoding and
+- `custom_components/draytek_drayos4/protocol.py` holds the form encoding and
   the HTML parsers and must not import Home Assistant or aiohttp, so
   `tests/test_protocol.py` runs without them. Every parser change needs a
   test against a fixture.
