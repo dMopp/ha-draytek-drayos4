@@ -15,6 +15,7 @@ from custom_components.draytek_drayos4.protocol import (
     TOKEN_FIELD,
     TOKEN_LENGTH,
     ProtocolError,
+    _clean,
     is_login_redirect,
     login_form,
     new_token,
@@ -129,6 +130,12 @@ def test_dsl_status_not_synced() -> None:
 def test_dsl_status_garbage(page: str) -> None:
     with pytest.raises(ProtocolError):
         parse_dsl_status(page)
+
+
+@pytest.mark.parametrize("end_tag", ["</script>", "</script >", "</SCRIPT\n>"])
+def test_clean_takes_the_script_literal(end_tag: str) -> None:
+    cell = f"<script>if('3'==3)document.write(\"VDSL2\"){end_tag} kbps"
+    assert _clean(cell) == "3 kbps"
 
 
 def test_dsl_status_odd_cells() -> None:

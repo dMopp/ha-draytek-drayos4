@@ -121,7 +121,7 @@ class SystemStatus:
     ports: dict[str, bool] = field(default_factory=dict)
 
 
-_SCRIPT = re.compile(r"<script[^>]*>(.*?)</script>", re.DOTALL | re.IGNORECASE)
+_SCRIPT = re.compile(r"<script[^>]*>(.*?)</script\s*>", re.DOTALL | re.IGNORECASE)
 _SCRIPT_LITERAL = re.compile(r"if\('([^']*)'==")
 _TAG = re.compile(r"<[^>]+>")
 # Innermost rows only: an outer row that encloses a table is skipped.
