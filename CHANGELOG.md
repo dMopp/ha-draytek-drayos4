@@ -8,7 +8,7 @@ release note.
 ## [Unreleased]
 
 ### Fixed
-- Inline scripts on the modem's pages are also recognised when their end tag contains whitespace (`</script >`). Found by CodeQL; the tested firmware does not write such tags.
+- Inline scripts on the modem's pages are also recognised when their end tag contains whitespace or attributes (`</script >`). Found by CodeQL; the tested firmware does not write such tags.
 
 ## [0.2.1] - 2026-12-20
 
