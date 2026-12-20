@@ -34,11 +34,26 @@ async def test_setup_creates_entities(hass: HomeAssistant, mock_status: AsyncMoc
     assert hass.states.get("sensor.draytek_vigor_snr_margin_downstream").state == "2.9"
     assert hass.states.get("button.draytek_vigor_reboot_modem") is not None
 
-    # Error counters and interleave depth exist but start disabled.
+    # The main counters start enabled, the other values of the DSL page disabled.
+    assert hass.states.get("sensor.draytek_vigor_crc_near_end").state == "175"
+    assert hass.states.get("sensor.draytek_vigor_uas_far_end") is not None
     registry = er.async_get(hass)
-    for entity_id in ("sensor.draytek_vigor_loss_of_signal_near_end", "sensor.draytek_vigor_interleave_depth_downstream"):
-        entry = registry.async_get(entity_id)
-        assert entry is not None and entry.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    disabled = {
+        entry.entity_id
+        for entry in er.async_entries_for_config_entry(registry, config_entry.entry_id)
+        if entry.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    }
+    assert {
+        "sensor.draytek_vigor_rs_corrections_far_end",
+        "sensor.draytek_vigor_loss_of_signal_near_end",
+        "sensor.draytek_vigor_interleave_depth_downstream",
+        "sensor.draytek_vigor_path_mode_downstream",
+        "sensor.draytek_vigor_nfec_near_end",
+        "sensor.draytek_vigor_power_management_mode",
+        "sensor.draytek_vigor_dslam_vendor_id",
+        "binary_sensor.draytek_vigor_trellis_near_end",
+    } <= disabled
+    assert not {entity_id for entity_id in disabled if "_crc_" in entity_id or "_uas_" in entity_id}
 
     assert await hass.config_entries.async_unload(config_entry.entry_id)
     assert config_entry.state is ConfigEntryState.NOT_LOADED
@@ -304,3 +319,27 @@ async def test_same_modem_twice_keeps_both_entries(
     assert config_entry.state is ConfigEntryState.LOADED
     assert (config_entry.unique_id, twin.unique_id) == (MAC, "vigor.lan")
     assert "Vigor vigor.lan and Vigor 192.168.1.2 are the same modem" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("entity_id", "key", "state"),
+    [
+        ("binary_sensor.draytek_vigor_trellis_near_end", "trellis_near", "on"),
+        ("binary_sensor.draytek_vigor_trellis_far_end", "trellis_far", "off"),
+        ("binary_sensor.draytek_vigor_bitswap_near_end", "bitswap_near", "unknown"),
+        ("sensor.draytek_vigor_rs_corrections_far_end", "rs_corrections_far", "3"),
+        ("sensor.draytek_vigor_path_mode_downstream", "path_mode_down", "Interleave"),
+        ("sensor.draytek_vigor_power_management_mode", "power_mode", "DSL_G997_PMS_L0"),
+    ],
+)
+async def test_disabled_line_value_once_enabled(
+    hass: HomeAssistant, mock_status: AsyncMock, config_entry, entity_id: str, key: str, state: str
+) -> None:
+    config_entry.add_to_hass(hass)
+    domain, object_id = entity_id.split(".")
+    er.async_get(hass).async_get_or_create(
+        domain, DOMAIN, f"{config_entry.entry_id}_{key}", config_entry=config_entry, suggested_object_id=object_id
+    )
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).state == state

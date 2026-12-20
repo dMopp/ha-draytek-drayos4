@@ -176,15 +176,18 @@ def parse_dsl_status(page: str) -> DslStatus:
     stream: dict[str, tuple[Any, Any]] = {}
     end: dict[str, tuple[Any, Any]] = {}
     section: dict[str, tuple[Any, Any]] | None = None
+    prefix = ""  # the ATU-C block repeats the ATU-R labels
     for row in _rows(page):
         # Rows start with empty indent cells; header rows have nothing else
         # before their column names.
         while not row[0]:
             row = row[1:]
         label, rest = row[0], row[1:]
+        if label == "ATU-C Information":
+            prefix = "ATU-C "
+            continue
         if label.endswith(":") and rest:
-            # ATU-R information; ATU-C repeats "Vendor ID:" and must not win.
-            info.setdefault(label[:-1], rest[0])
+            info.setdefault(prefix + label[:-1], rest[0])
             continue
         if label.startswith("Downstream"):
             section = stream

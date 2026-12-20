@@ -17,8 +17,8 @@ Vigor 165 run the older DrayOS and have a different web UI, so the part that tal
 is new; the Home Assistant side comes from the original. For a Vigor 167, use
 the original.
 
-> **Status: 0.1.0, not yet tested inside Home Assistant.** The modem client
-> was run against a Vigor 165 with firmware 4.2.7_MDM2 on a synced VDSL2 17a
+> **Status: 0.2.0, running in Home Assistant 2026.12 with a Vigor 165.** The
+> modem client was run against a Vigor 165 with firmware 4.2.7_MDM2 on a synced VDSL2 17a
 > line over HTTPS: login, logout and every value it reads were checked there,
 > and the pages it reads (with invented values) are the test fixtures. **The
 > reboot button has not been tried on a real modem yet.** Other DrayOS 4
@@ -41,27 +41,41 @@ the original.
 3. **Settings → Devices & services → Add integration → DrayTek Vigor (DrayOS 4)**,
    then enter host, username and password.
 
+> **Be patient.** DrayOS takes about 12 seconds to build its DSL status page,
+> so adding the integration, reconfiguring it and every reload take about
+> 15 seconds. During a reload the entities show *unavailable* until the first
+> poll is done. This is normal.
+
 Leave **Verify the certificate** off: the modem's certificate is self-signed.
 The modem only speaks an old TLS variant (legacy renegotiation), which the
 integration allows for this connection alone.
 
 ## Entities
 
+Every value of the modem's DSL status page is an entity, except *Actual PSD*,
+which DrayOS prints garbled (e.g. `5. 4`). The main values and the CRC, ES,
+SES and UAS counters are enabled; the rest start disabled: enable them under
+the device's entities if you want them.
+
 | Entity | Notes |
 |---|---|
 | DSL sync (binary) | Connectivity; on while the line state is `SHOWTIME` |
 | Line status | As the modem reports it, `SHOWTIME` while synced |
 | Mode, profile, DSL firmware | Diagnostic text, e.g. `VDSL2`, `17A` |
+| Power management mode | Diagnostic text, e.g. `DSL_G997_PMS_L0`; disabled by default |
+| Modem vendor ID, DSLAM vendor ID | Diagnostic text; the DSLAM's shows its chipset, e.g. `[BDCM]`; disabled by default |
 | Sync rate down/up | kbit/s, shown as Mbit/s |
 | Attainable rate down/up | kbit/s, shown as Mbit/s |
 | SNR margin down/up | dB |
 | Attenuation near/far end | dB |
+| Path mode, interleave depth down/up | Diagnostic; `Fast` and depth 1 mean fast path; disabled by default |
+| Trellis, bitswap near/far end (binary) | Diagnostic; on when the line uses it; disabled by default |
+| Retransmission, NFEC, RFEC, LYSMB near/far end | Diagnostic line settings: retransmission (G.INP) and the framing parameters N, R and L. Not error counters; disabled by default |
+| CRC, ES, SES, UAS (near/far end) | Diagnostic counters; reset on resync |
+| FEC seconds, loss of signal seconds, HEC errors, RS corrections, loss of signal, frame, power, no cell delineation, loss of cell delineation (near/far end) | Diagnostic counters; reset on resync; disabled by default |
 | DSL connected since | Timestamp of the last sync |
 | Last restart | Diagnostic timestamp of the modem's boot |
 | LAN1 link, LAN2 link (binary) | Link of each LAN port; the modem does not report the speed |
-| Interleave depth down/up | Diagnostic, disabled by default; 1 means fast path |
-| CRC, ES, SES, UAS (near/far end) | Diagnostic counters, disabled by default; reset on resync |
-| HEC errors, loss of signal, frame, power and cell delineation (near/far end) | Diagnostic counters, disabled by default |
 | Reboot modem (button) | Reboots with the current configuration (never factory defaults). **Untested**, see Status |
 
 Near end is the downstream side, far end the upstream side. DrayOS 4 shows
@@ -70,16 +84,26 @@ version are not here.
 
 ## Polling
 
-The Vigor 165 builds its DSL status page slowly (about 12 seconds), so the
-integration polls only **every 5 minutes**; a poll takes about 15 seconds. Each poll logs in, reads the DSL status and the
-physical connection page (uptimes), and logs out again; the dashboard (model,
-firmware, MAC, LAN ports) is read on the first and then every 12th poll, so
-about once an hour. Counters use the `total_increasing` state class, so a
-reset on resync does not break long-term statistics.
+DrayOS builds its DSL status page slowly (about 12 seconds), so the
+integration polls only **every 5 minutes**; a poll takes about 15 seconds.
+Each poll logs in, reads the DSL status and the physical connection page
+(uptimes), and logs out again; the dashboard (model, firmware, MAC, LAN
+ports) is read on the first and then every 12th poll, so about once an hour.
+Counters use the `total_increasing` state class, so a reset on resync does
+not break long-term statistics.
 
-**Each poll (login and logout) ended a browser session on the modem's web
-UI** in tests, so while you work there you are logged out every 5 minutes.
-Disable the integration for that time if it gets in the way.
+### Working in the modem's web UI
+
+**Every poll throws you out of the modem's web UI**: the integration's login
+and logout end your browser session, so while you work there you are logged
+out every 5 minutes. Pause the polling first:
+
+1. **Settings → Devices & services → DrayTek Vigor (DrayOS 4)**, then the
+   **⋮** menu of the entry → **System options**.
+2. Turn off **Enable polling for updates**. Home Assistant reloads the
+   integration once (one more login, about 15 seconds); after that it leaves
+   the modem alone and the entities keep their last values.
+3. When you are done, turn it on again.
 
 ## Troubleshooting
 
