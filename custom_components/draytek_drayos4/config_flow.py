@@ -5,23 +5,47 @@ cannot be added twice under an IP address and a host name, and discovery finds
 the entry when the modem moves to another address. A firmware without the
 dashboard falls back to the host.
 """
+
 from __future__ import annotations
 
 from collections.abc import Mapping
 import logging
 from typing import Any
 
-import voluptuous as vol
-
-from homeassistant.config_entries import ConfigEntry, ConfigEntryState, ConfigFlow, ConfigFlowResult
-from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_SSL, CONF_USERNAME, CONF_VERIFY_SSL
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigEntryState,
+    ConfigFlow,
+    ConfigFlowResult,
+)
+from homeassistant.const import (
+    CONF_HOST,
+    CONF_PASSWORD,
+    CONF_SSL,
+    CONF_USERNAME,
+    CONF_VERIFY_SSL,
+)
 from homeassistant.helpers.device_registry import format_mac
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from homeassistant.util.network import is_ip_address
+import voluptuous as vol
 
-from . import async_create_client, async_remove_ignored, entry_title, is_mac, modem_mac, normalize_host
+from . import (
+    async_create_client,
+    async_remove_ignored,
+    entry_title,
+    is_mac,
+    modem_mac,
+    normalize_host,
+)
 from .api import CannotConnect, InvalidAuth
-from .const import DEFAULT_HOST, DEFAULT_SSL, DEFAULT_USERNAME, DEFAULT_VERIFY_SSL, DOMAIN
+from .const import (
+    DEFAULT_HOST,
+    DEFAULT_SSL,
+    DEFAULT_USERNAME,
+    DEFAULT_VERIFY_SSL,
+    DOMAIN,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -29,7 +53,9 @@ _LOGGER = logging.getLogger(__name__)
 def _https_schema(defaults: Mapping[str, Any]) -> dict[vol.Marker, Any]:
     return {
         vol.Required(CONF_SSL, default=defaults.get(CONF_SSL, DEFAULT_SSL)): bool,
-        vol.Required(CONF_VERIFY_SSL, default=defaults.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL)): bool,
+        vol.Required(
+            CONF_VERIFY_SSL, default=defaults.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL)
+        ): bool,
     }
 
 
@@ -42,7 +68,9 @@ def _connection_schema(defaults: Mapping[str, Any]) -> dict[vol.Marker, Any]:
 
 def _login_schema(defaults: Mapping[str, Any]) -> dict[vol.Marker, Any]:
     return {
-        vol.Required(CONF_USERNAME, default=defaults.get(CONF_USERNAME, DEFAULT_USERNAME)): str,
+        vol.Required(
+            CONF_USERNAME, default=defaults.get(CONF_USERNAME, DEFAULT_USERNAME)
+        ): str,
         vol.Required(CONF_PASSWORD): str,
     }
 
@@ -72,7 +100,9 @@ class VigorConfigFlow(ConfigFlow, domain=DOMAIN):
 
     _host: str
 
-    async def _validate(self, data: Mapping[str, Any]) -> tuple[dict[str, str], str | None]:
+    async def _validate(
+        self, data: Mapping[str, Any]
+    ) -> tuple[dict[str, str], str | None]:
         """Log in and read the status; return the form errors and the modem's MAC.
 
         The MAC is None when the firmware has no dashboard.
@@ -92,7 +122,9 @@ class VigorConfigFlow(ConfigFlow, domain=DOMAIN):
             await client.async_close()
         return {}, modem_mac(system)
 
-    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
             host = normalize_host(user_input[CONF_HOST])
@@ -108,7 +140,9 @@ class VigorConfigFlow(ConfigFlow, domain=DOMAIN):
         schema = vol.Schema({**_connection_schema(defaults), **_login_schema(defaults)})
         return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
 
-    async def async_step_dhcp(self, discovery_info: DhcpServiceInfo) -> ConfigFlowResult:
+    async def async_step_dhcp(
+        self, discovery_info: DhcpServiceInfo
+    ) -> ConfigFlowResult:
         """A device with a DrayTek MAC prefix, or a configured modem at a new address."""
         host = discovery_info.ip
         mac = format_mac(discovery_info.macaddress)
@@ -116,7 +150,9 @@ class VigorConfigFlow(ConfigFlow, domain=DOMAIN):
         entry = self.hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, mac)
         if entry is not None and await _async_follows_new_address(entry, host):
             if entry.title == entry_title(entry.data[CONF_HOST]):
-                self.hass.config_entries.async_update_entry(entry, title=entry_title(host))
+                self.hass.config_entries.async_update_entry(
+                    entry, title=entry_title(host)
+                )
             self._abort_if_unique_id_configured(updates={CONF_HOST: host})
         self._abort_if_unique_id_configured()
         # Entries keyed by host (no dashboard at setup) only match by address.
@@ -125,7 +161,9 @@ class VigorConfigFlow(ConfigFlow, domain=DOMAIN):
         self.context["title_placeholders"] = {"host": host}
         return await self.async_step_discovery_confirm()
 
-    async def async_step_discovery_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+    async def async_step_discovery_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         """Ask for the login of a discovered modem; the address comes from discovery."""
         errors: dict[str, str] = {}
         if user_input is not None:
@@ -148,10 +186,14 @@ class VigorConfigFlow(ConfigFlow, domain=DOMAIN):
             description_placeholders={"host": self._host},
         )
 
-    async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:
+    async def async_step_reauth(
+        self, entry_data: Mapping[str, Any]
+    ) -> ConfigFlowResult:
         return await self.async_step_reauth_confirm()
 
-    async def async_step_reauth_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         entry = self._get_reauth_entry()
         errors: dict[str, str] = {}
         if user_input is not None:
@@ -165,9 +207,13 @@ class VigorConfigFlow(ConfigFlow, domain=DOMAIN):
                 vol.Required(CONF_PASSWORD): str,
             }
         )
-        return self.async_show_form(step_id="reauth_confirm", data_schema=schema, errors=errors)
+        return self.async_show_form(
+            step_id="reauth_confirm", data_schema=schema, errors=errors
+        )
 
-    async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         """Change host or HTTPS without losing the entities; the login stays."""
         entry = self._get_reconfigure_entry()
         errors: dict[str, str] = {}
@@ -191,11 +237,15 @@ class VigorConfigFlow(ConfigFlow, domain=DOMAIN):
                     # Keyed by host (no dashboard at setup): move to the MAC now.
                     unique_id = mac or host
                     if unique_id != entry.unique_id:
-                        await self.async_set_unique_id(unique_id, raise_on_progress=False)
+                        await self.async_set_unique_id(
+                            unique_id, raise_on_progress=False
+                        )
                         await async_remove_ignored(self.hass, unique_id)
                         self._abort_if_unique_id_configured()
                 return self.async_update_reload_and_abort(
                     entry, unique_id=unique_id, title=entry_title(host), data=data
                 )
         schema = vol.Schema(_connection_schema(user_input or entry.data))
-        return self.async_show_form(step_id="reconfigure", data_schema=schema, errors=errors)
+        return self.async_show_form(
+            step_id="reconfigure", data_schema=schema, errors=errors
+        )

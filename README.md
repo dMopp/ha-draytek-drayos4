@@ -1,146 +1,125 @@
 # DrayTek Vigor (DrayOS 4) for Home Assistant
 
-[![Home Assistant 2025.6+](https://img.shields.io/badge/Home%20Assistant-2025.6%2B-18BCF2?style=for-the-badge&logo=homeassistant&logoColor=white)](https://www.home-assistant.io/)
-[![Checks](https://img.shields.io/github/actions/workflow/status/dMopp/ha-draytek-drayos4/validate.yml?branch=main&style=for-the-badge&label=checks)](https://github.com/dMopp/ha-draytek-drayos4/actions/workflows/validate.yml)
-[![License](https://img.shields.io/github/license/dMopp/ha-draytek-drayos4?style=for-the-badge&color=9333EA)](LICENSE)
-![AI assisted](https://img.shields.io/badge/AI-assisted-8B5CF6?style=for-the-badge)
+[![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Home Assistant 2025.6+](https://img.shields.io/badge/Home%20Assistant-2025.6%2B-18BCF2?logo=homeassistant&logoColor=white)](https://www.home-assistant.io)
+[![Release](https://img.shields.io/github/v/release/dMopp/ha-draytek-drayos4)](https://github.com/dMopp/ha-draytek-drayos4/releases)
+[![Validate](https://github.com/dMopp/ha-draytek-drayos4/actions/workflows/validate.yaml/badge.svg)](https://github.com/dMopp/ha-draytek-drayos4/actions/workflows/validate.yaml)
+[![Tests](https://github.com/dMopp/ha-draytek-drayos4/actions/workflows/test.yaml/badge.svg)](https://github.com/dMopp/ha-draytek-drayos4/actions/workflows/test.yaml)
 
-Shows a **DrayTek Vigor DSL modem with DrayOS firmware 4.x** in Home
-Assistant, so far tested only on a **Vigor 165**: DSL sync, sync and attainable rates, SNR margin, attenuation, the
-line error counters, uptime, DSL connection time and LAN port links, plus a
-button to reboot the modem. Set up in the UI with host, user and password; no
-SNMP, no YAML.
+Unofficial Home Assistant integration for **DrayTek Vigor DSL modems with DrayOS firmware 4.x**, tested on a **Vigor 165**. It shows the DSL line in Home Assistant: sync, rates, SNR margin, attenuation, error counters and every other value of the modem's DSL status page, plus uptimes and LAN port links, and a button to reboot the modem.
 
-This is a fork of [skornehl/ha-draytek-vigor](https://github.com/skornehl/ha-draytek-vigor),
-which covers the Vigor 167 with its Linux firmware 5.x. Modems like the
-Vigor 165 run the older DrayOS and have a different web UI, so the part that talks to the modem
-is new; the Home Assistant side comes from the original. For a Vigor 167, use
-the original.
+No SNMP, no YAML, nothing to install on the modem: add the integration in the UI with host, user and password, and it reads the modem's web UI. How that works is described in [docs/API.md](docs/API.md).
 
-> **Status: 0.2.0, running in Home Assistant 2026.12 with a Vigor 165.** The
-> modem client was run against a Vigor 165 with firmware 4.2.7_MDM2 on a synced VDSL2 17a
-> line over HTTPS: login, logout and every value it reads were checked there,
-> and the pages it reads (with invented values) are the test fixtures. **The
-> reboot button has not been tried on a real modem yet.** Other DrayOS 4
-> modems such as the Vigor 166 may work if their web UI has the same pages, but
-> are untested.
+This is a fork of [skornehl/ha-draytek-vigor](https://github.com/skornehl/ha-draytek-vigor), which covers the **Vigor 167** with its Linux firmware 5.x. For a Vigor 167, use that one.
 
-## Requirements
+> Not affiliated with or endorsed by DrayTek Corp. DrayTek and Vigor are trademarks of their owner. The modem's web UI is undocumented and may change with any firmware.
 
-- Home Assistant 2025.6 or newer.
-- The modem's web UI reachable from Home Assistant, over HTTPS (default) or
-  HTTP. In bridge mode the modem keeps its own LAN address, e.g.
-  `192.168.1.1`; the router may need a route or an interface in that network.
-- A web user of the modem. The reboot button needs one that may reboot.
+## Features
+
+| Platform | Entities |
+| --- | --- |
+| Binary sensor | DSL sync, LAN1 and LAN2 link |
+| Sensor | Line status, sync rate and attainable rate (down/up, in Mbit/s), SNR margin (down/up), attenuation (near/far end), CRC, ES, SES and UAS (near/far end), DSL connected since, last restart, mode, profile, DSL firmware |
+| Button | Reboot modem (with the current configuration, never factory defaults) |
+
+These further values of the DSL status page exist too, but start **disabled**; enable the ones you want under the device's entities:
+
+- FEC seconds, loss of signal seconds, HEC errors, RS corrections, and the loss of signal, frame, power, no cell delineation and loss of cell delineation counters (near/far end)
+- Path mode and interleave depth (down/up), trellis and bitswap (near/far end)
+- Retransmission and the framing parameters NFEC, RFEC and LYSMB (near/far end); these are line settings, not error counters
+- Power management mode, modem vendor ID and DSLAM vendor ID (the DSLAM's shows its chipset, e.g. `[BDCM]`)
+
+Near end is the downstream side, far end the upstream side. The counters restart at 0 with every resync; their `total_increasing` state class keeps long-term statistics intact. All texts are in English and German.
+
+### Example
+
+Get a notification when the DSL line has been down for two minutes:
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.draytek_vigor_dsl_sync
+    to: "off"
+    for: "00:02:00"
+actions:
+  - action: notify.notify
+    data:
+      message: "DSL line is down."
+```
+
+Other uses: chart SNR margin and CRC errors over time to spot a degrading line, or reboot the modem from an automation after a long sync loss.
+
+## Supported devices
+
+| Model | Firmware | Status |
+| --- | --- | --- |
+| Vigor 165 | 4.2.7_MDM2 | Tested on a synced VDSL2 17a line over HTTPS |
+| Vigor 166 and other DrayOS 4 modems | 4.x | Untested; may work if the web UI has the same pages |
+| Vigor 167 | 5.x (Linux) | Not supported; use [ha-draytek-vigor](https://github.com/skornehl/ha-draytek-vigor) |
 
 ## Installation
 
-1. In HACS, open the menu, choose **Custom repositories** and add
-   `https://github.com/dMopp/ha-draytek-drayos4` as an **Integration**.
+### HACS
+
+[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=dMopp&repository=ha-draytek-drayos4&category=integration)
+
+1. Click the button above, or in HACS → ⋮ → *Custom repositories* add `https://github.com/dMopp/ha-draytek-drayos4` as an *Integration*.
 2. Install **DrayTek Vigor (DrayOS 4)** and restart Home Assistant.
-3. **Settings → Devices & services → Add integration → DrayTek Vigor (DrayOS 4)**,
-   then enter host, username and password.
+3. *Settings → Devices & services → Add integration → DrayTek Vigor (DrayOS 4)*.
 
-> **Be patient.** DrayOS takes about 12 seconds to build its DSL status page,
-> so adding the integration, reconfiguring it and every reload take about
-> 15 seconds. During a reload the entities show *unavailable* until the first
-> poll is done. This is normal.
+### Manual
 
-Leave **Verify the certificate** off: the modem's certificate is self-signed.
-The modem only speaks an old TLS variant (legacy renegotiation), which the
-integration allows for this connection alone.
+Copy `custom_components/draytek_drayos4` into your `config/custom_components` folder and restart Home Assistant.
 
-## Entities
+### Setup
 
-Every value of the modem's DSL status page is an entity, except *Actual PSD*,
-which DrayOS prints garbled (e.g. `5. 4`). The main values and the CRC, ES,
-SES and UAS counters are enabled; the rest start disabled: enable them under
-the device's entities if you want them.
+| Field | Meaning |
+| --- | --- |
+| Host | IP address or host name of the modem, e.g. `192.168.1.1`. In bridge mode the modem keeps its own LAN address; your router may need a route or an interface in that network. |
+| Username, password | A web user of the modem, usually `admin`. The reboot button needs a user that may reboot. |
+| Use HTTPS | On by default. Turn off only if HTTPS management is off on the modem. |
+| Verify the certificate | Leave off: the modem's certificate is self-signed. |
 
-| Entity | Notes |
-|---|---|
-| DSL sync (binary) | Connectivity; on while the line state is `SHOWTIME` |
-| Line status | As the modem reports it, `SHOWTIME` while synced |
-| Mode, profile, DSL firmware | Diagnostic text, e.g. `VDSL2`, `17A` |
-| Power management mode | Diagnostic text, e.g. `DSL_G997_PMS_L0`; disabled by default |
-| Modem vendor ID, DSLAM vendor ID | Diagnostic text; the DSLAM's shows its chipset, e.g. `[BDCM]`; disabled by default |
-| Sync rate down/up | kbit/s, shown as Mbit/s |
-| Attainable rate down/up | kbit/s, shown as Mbit/s |
-| SNR margin down/up | dB |
-| Attenuation near/far end | dB |
-| Path mode, interleave depth down/up | Diagnostic; `Fast` and depth 1 mean fast path; disabled by default |
-| Trellis, bitswap near/far end (binary) | Diagnostic; on when the line uses it; disabled by default |
-| Retransmission, NFEC, RFEC, LYSMB near/far end | Diagnostic line settings: retransmission (G.INP) and the framing parameters N, R and L. Not error counters; disabled by default |
-| CRC, ES, SES, UAS (near/far end) | Diagnostic counters; reset on resync |
-| FEC seconds, loss of signal seconds, HEC errors, RS corrections, loss of signal, frame, power, no cell delineation, loss of cell delineation (near/far end) | Diagnostic counters; reset on resync; disabled by default |
-| DSL connected since | Timestamp of the last sync |
-| Last restart | Diagnostic timestamp of the modem's boot |
-| LAN1 link, LAN2 link (binary) | Link of each LAN port; the modem does not report the speed |
-| Reboot modem (button) | Reboots with the current configuration (never factory defaults). **Untested**, see Status |
+**Be patient:** DrayOS takes about 12 seconds to build its DSL status page, so adding the integration, reconfiguring it and every reload take about 15 seconds. During a reload the entities show *unavailable* until the first poll is done.
 
-Near end is the downstream side, far end the upstream side. DrayOS 4 shows
-no CPU, memory or port speed values, so those entities of the Vigor 167
-version are not here.
+A modem on the same network is also discovered by DHCP. A new address is set under the integration's ⋮ → *Reconfigure*.
 
 ## Polling
 
-DrayOS builds its DSL status page slowly (about 12 seconds), so the
-integration polls only **every 5 minutes**; a poll takes about 15 seconds.
-Each poll logs in, reads the DSL status and the physical connection page
-(uptimes), and logs out again; the dashboard (model, firmware, MAC, LAN
-ports) is read on the first and then every 12th poll, so about once an hour.
-Counters use the `total_increasing` state class, so a reset on resync does
-not break long-term statistics.
+The modem is polled **every 5 minutes**; a poll takes about 15 seconds. Each poll logs in, reads the DSL status and the uptimes, and logs out again. Model, firmware, MAC and the LAN ports are read on the first poll and then about once an hour. Following the Home Assistant integration rules the interval is not an option; for an extra update in between, call the *Update entity* action (`homeassistant.update_entity`) on one of the entities.
 
 ### Working in the modem's web UI
 
-**Every poll throws you out of the modem's web UI**: the integration's login
-and logout end your browser session, so while you work there you are logged
-out every 5 minutes. Pause the polling first:
+**Every poll throws you out of the modem's web UI**: the modem allows one web session, so while you work there you are logged out every 5 minutes. Pause the polling first:
 
-1. **Settings → Devices & services → DrayTek Vigor (DrayOS 4)**, then the
-   **⋮** menu of the entry → **System options**.
-2. Turn off **Enable polling for updates**. Home Assistant reloads the
-   integration once (one more login, about 15 seconds); after that it leaves
-   the modem alone and the entities keep their last values.
-3. When you are done, turn it on again.
+1. *Settings → Devices & services → DrayTek Vigor (DrayOS 4)* → ⋮ of the entry → *System options*.
+2. Turn off *Enable polling for updates*. Home Assistant reloads the integration once; after that it leaves the modem alone and the entities keep their last values.
+3. Turn it on again when you are done.
+
+## Known limitations
+
+- The **reboot button has not been tried on a real modem yet.**
+- DrayOS 4 reports no CPU load, memory use or port speed, so there are no such entities.
+- *Actual PSD* of the DSL status page is left out: DrayOS prints it garbled.
+- The HTTPS connection uses legacy TLS renegotiation, which the modem needs. The integration allows it for this connection alone.
 
 ## Troubleshooting
 
-- **Cannot reach the modem:** check the address, and that the modem's
-  management settings allow HTTP or HTTPS from Home Assistant's network.
-  Switch HTTPS off in the integration only if HTTPS management is off on the
-  modem.
-- **Login rejected:** after three rejected logins in a row Home Assistant asks
-  for the password again.
-- **The modem has a new address:** use **Reconfigure** on the integration.
-- **Diagnostics:** the integration's diagnostics download contains the last
-  parsed values, with user, password and MAC redacted.
+- **Cannot connect:** check the address, and that the modem's management settings allow HTTP or HTTPS from Home Assistant's network.
+- **Login rejected:** after three rejected logins in a row Home Assistant asks for the password again (a notice appears under *Settings → Devices & services*).
+- **Diagnostics:** the integration's diagnostics download contains the last parsed values, with user, password and MAC address redacted. Attach it to an issue.
 
-## Removing the integration
+## Removing
 
-Remove it under **Settings → Devices & services**, then remove the repository
-in HACS. Nothing stays on the modem.
-
-## How it talks to the modem
-
-The client uses the modem's web UI: a form login on `/cgi-bin/wlogin.cgi`,
-then each page through the menu's redirect (`/cgi-bin/V2X00.cgi?fid=…`), and
-the values are parsed from the HTML. [AGENTS.md](AGENTS.md) has the details.
-
-## Development
-
-```bash
-pip install pytest-homeassistant-custom-component mypy
-pytest tests --cov=custom_components.draytek_drayos4
-mypy
-```
-
-`tests/test_protocol.py` runs the parsers against the captured pages without
-Home Assistant; `tests/ha/` runs the client against a fake modem and the
-integration inside Home Assistant.
+Remove the integration under *Settings → Devices & services*, then remove it in HACS. Nothing stays on the modem.
 
 ## Credits
 
-Based on [ha-draytek-vigor](https://github.com/skornehl/ha-draytek-vigor) by
-Sebastian Kornehl (MIT), see [NOTICE](NOTICE).
+Fork of [ha-draytek-vigor](https://github.com/skornehl/ha-draytek-vigor) by Sebastian Kornehl (MIT), see [NOTICE](NOTICE). The Home Assistant side comes from there; the modem client was rewritten for DrayOS 4.
+
+Written with the help of an AI assistant.
+
+## License
+
+MIT

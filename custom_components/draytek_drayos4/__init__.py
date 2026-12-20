@@ -1,4 +1,5 @@
 """DrayTek Vigor with DrayOS 4.x: DSL line values of the modem (tested on a Vigor 165)."""
+
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -8,7 +9,6 @@ import ssl
 from typing import Any
 
 import aiohttp
-
 from homeassistant.config_entries import SOURCE_IGNORE
 from homeassistant.const import (
     CONF_HOST,
@@ -59,7 +59,9 @@ async def async_create_client(
     # config flow passes auto_cleanup=False and detaches it via async_close.
     context = None
     if data.get(CONF_SSL, DEFAULT_SSL):
-        context = await hass.async_add_executor_job(_ssl_context, data.get(CONF_VERIFY_SSL, False))
+        context = await hass.async_add_executor_job(
+            _ssl_context, data.get(CONF_VERIFY_SSL, False)
+        )
     session = async_create_clientsession(
         hass, auto_cleanup=auto_cleanup, cookie_jar=aiohttp.CookieJar(unsafe=True)
     )
@@ -108,7 +110,9 @@ async def async_remove_ignored(hass: HomeAssistant, unique_id: str) -> None:
         await hass.config_entries.async_remove(other.entry_id)
 
 
-async def _async_unique_id_to_mac(hass: HomeAssistant, entry: VigorConfigEntry, mac: str | None) -> None:
+async def _async_unique_id_to_mac(
+    hass: HomeAssistant, entry: VigorConfigEntry, mac: str | None
+) -> None:
     """Key an entry set up without the dashboard by the modem's MAC instead of its host.
 
     The dashboard is best effort, so an entry may have been created with its
@@ -118,7 +122,9 @@ async def _async_unique_id_to_mac(hass: HomeAssistant, entry: VigorConfigEntry, 
     if mac is None or is_mac(entry.unique_id):
         return
     await async_remove_ignored(hass, mac)
-    if (other := hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, mac)) is not None:
+    if (
+        other := hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, mac)
+    ) is not None:
         _LOGGER.warning(
             "%s and %s are the same modem; delete one of them", entry.title, other.title
         )

@@ -1,0 +1,36 @@
+# Changelog
+
+All notable changes to this integration. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow
+[Semantic Versioning](https://semver.org/). Each version's section is also its
+release note.
+
+## [Unreleased]
+
+### Changed
+- README restructured; the description of the modem's web UI moved to [docs/API.md](docs/API.md).
+- Releases are made by a workflow that takes the release note from this file.
+
+## [0.2.0] - 2026-12-20
+
+### Added
+- Every value of the DSL status page is an entity: power management mode, modem and DSLAM vendor ID, path mode, trellis, bitswap, retransmission, NFEC, RFEC, LYSMB, and the FEC seconds, loss of signal seconds, RS corrections and no cell delineation counters.
+
+### Changed
+- CRC, ES, SES and UAS are enabled by default; the other additional values start disabled. Existing installs: enable them once under the device.
+
+### Fixed
+- Home Assistant no longer warns that the device info is changed after it was created (would have stopped working in 2027.12).
+
+## [0.1.0] - 2026-12-20
+
+### Added
+- First release for DrayTek Vigor modems with DrayOS 4.x, tested on a Vigor 165 (firmware 4.2.7_MDM2, VDSL2 17a).
+- DSL sync, line status, sync and attainable rates, SNR margin, attenuation and line error counters.
+- Uptime, DSL connection time and LAN port links.
+- Polls every 5 minutes, because the modem builds its DSL status page slowly.
+- Reboot button with the current configuration (not yet tested on a real modem).
+
+[Unreleased]: https://github.com/dMopp/ha-draytek-drayos4/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/dMopp/ha-draytek-drayos4/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/dMopp/ha-draytek-drayos4/releases/tag/v0.1.0

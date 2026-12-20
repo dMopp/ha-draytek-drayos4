@@ -1,0 +1,123 @@
+name: "Release"
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump_type:
+        description: "Version bump type"
+        required: true
+        default: "patch"
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      # Keeps the token: the job pushes the release commit and tag
+      - name: Checkout repository # zizmor: ignore[artipacked]
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Calculate new version
+        id: version
+        env:
+          BUMP_TYPE: ${{ github.event.inputs.bump_type }}
+        run: |
+          CURRENT=$(jq -r '.version' custom_components/draytek_drayos4/manifest.json)
+          echo "Current version: $CURRENT"
+
+          # Strip any existing pre-release suffix (-alpha.x or aN.x)
+          BASE=${CURRENT%%[-a]*}
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$BASE"
+
+          case "$BUMP_TYPE" in
+            major)
+              MAJOR=$((MAJOR + 1))
+              MINOR=0
+              PATCH=0
+              ;;
+            minor)
+              MINOR=$((MINOR + 1))
+              PATCH=0
+              ;;
+            patch)
+              PATCH=$((PATCH + 1))
+              ;;
+          esac
+
+          NEW_VERSION="${MAJOR}.${MINOR}.${PATCH}"
+          echo "new=$NEW_VERSION" >> "$GITHUB_OUTPUT"
+          echo "New version: $NEW_VERSION"
+
+      - name: Update manifest.json
+        env:
+          NEW_VERSION: ${{ steps.version.outputs.new }}
+        run: |
+          tmp=$(mktemp)
+          jq --arg v "$NEW_VERSION" '.version = $v' \
+            custom_components/draytek_drayos4/manifest.json > "$tmp"
+          [ -s "$tmp" ] || { echo "jq produced empty output"; exit 1; }
+          mv "$tmp" custom_components/draytek_drayos4/manifest.json
+
+      - name: Validate manifest.json
+        run: jq . custom_components/draytek_drayos4/manifest.json > /dev/null
+
+      - name: Take release notes from CHANGELOG.md
+        env:
+          NEW_VERSION: ${{ steps.version.outputs.new }}
+        run: |
+          awk -v version="$NEW_VERSION" '
+            index($0, "## [" version "]") == 1 { found = 1; next }
+            found && /^(## )?\[/ { exit }
+            found { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md" || {
+            echo "CHANGELOG.md has no section for ${NEW_VERSION}"
+            exit 1
+          }
+
+      - name: Commit and tag
+        env:
+          NEW_VERSION: ${{ steps.version.outputs.new }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add custom_components/draytek_drayos4/manifest.json
+          git commit -m "chore: release v${NEW_VERSION} [skip ci]"
+          git tag -a "v${NEW_VERSION}" -m "v${NEW_VERSION}"
+          git push origin main
+          git push origin "v${NEW_VERSION}"
+
+      # hacs.json sets zip_release: HACS extracts the ZIP into
+      # custom_components/draytek_drayos4, so its files go in the root. Built
+      # after the version commit, so the ZIP carries the new manifest version.
+      - name: Build the ZIP
+        working-directory: custom_components/draytek_drayos4
+        run: zip -r -X "$RUNNER_TEMP/draytek_drayos4.zip" .
+
+      # The ZIP is attached when the release is created, so no release is ever
+      # published without the file HACS asks for.
+      - name: Create GitHub Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEW_VERSION: ${{ steps.version.outputs.new }}
+        run: |
+          gh release create "v${NEW_VERSION}" \
+            "$RUNNER_TEMP/draytek_drayos4.zip" \
+            --title "v${NEW_VERSION}" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --latest

@@ -1,8 +1,13 @@
 """Shared base entity."""
+
 from __future__ import annotations
 
 from homeassistant.const import CONF_HOST, CONF_SSL
-from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo, format_mac
+from homeassistant.helpers.device_registry import (
+    CONNECTION_NETWORK_MAC,
+    DeviceInfo,
+    format_mac,
+)
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
@@ -36,7 +41,9 @@ class VigorEntity(CoordinatorEntity[VigorCoordinator]):
             model=system.model if system else None,
             sw_version=system.firmware if system else None,
             connections=(
-                {(CONNECTION_NETWORK_MAC, format_mac(system.mac))} if system and system.mac else set()
+                {(CONNECTION_NETWORK_MAC, format_mac(system.mac))}
+                if system and system.mac
+                else set()
             ),
             configuration_url=f"{scheme}://{entry.data[CONF_HOST]}",
         )

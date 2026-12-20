@@ -1,4 +1,5 @@
 """Constants for DrayTek Vigor modems with DrayOS 4."""
+
 from __future__ import annotations
 
 DOMAIN = "draytek_drayos4"
