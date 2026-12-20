@@ -42,6 +42,10 @@ def _end(row: str, idx: int) -> Callable[[VigorData], Value]:
     return lambda d: (d.dsl.end.get(row) or (None, None))[idx]
 
 
+def _raw(label: str) -> Callable[[VigorData], Value]:
+    return lambda d: d.dsl.raw.get(label) or None
+
+
 def _rate(key: str, row: str, idx: int) -> VigorSensorDescription:
     return VigorSensorDescription(
         key=key,
@@ -73,7 +77,6 @@ def _counter(key: str, row: str, idx: int, seconds: bool) -> VigorSensorDescript
         device_class=SensorDeviceClass.DURATION if seconds else None,
         state_class=SensorStateClass.TOTAL_INCREASING,
         entity_category=EntityCategory.DIAGNOSTIC,
-        entity_registry_enabled_default=False,
     )
 
 
@@ -83,6 +86,22 @@ SENSORS: tuple[VigorSensorDescription, ...] = (
     VigorSensorDescription(key="profile", value=lambda d: d.dsl.profile, entity_category=EntityCategory.DIAGNOSTIC),
     VigorSensorDescription(
         key="dsl_version", value=lambda d: d.dsl.dsl_version, entity_category=EntityCategory.DIAGNOSTIC
+    ),
+    *(
+        VigorSensorDescription(
+            key=key, value=_raw(label), entity_category=EntityCategory.DIAGNOSTIC
+        )
+        for key, label in (
+            ("power_mode", "Power Mngt Mode"),
+            ("modem_vendor", "Vendor ID"),
+            ("dslam_vendor", "ATU-C Vendor ID"),
+        )
+    ),
+    *(
+        VigorSensorDescription(
+            key=f"path_mode_{side}", value=_stream("Path Mode", idx), entity_category=EntityCategory.DIAGNOSTIC
+        )
+        for side, idx in (("down", DOWN), ("up", UP))
     ),
     _rate("rate_down", "Actual Rate", DOWN),
     _rate("rate_up", "Actual Rate", UP),
@@ -98,21 +117,36 @@ SENSORS: tuple[VigorSensorDescription, ...] = (
             value=_stream("Interleave Depth", idx),
             state_class=SensorStateClass.MEASUREMENT,
             entity_category=EntityCategory.DIAGNOSTIC,
-            entity_registry_enabled_default=False,
         )
         for side, idx in (("down", DOWN), ("up", UP))
+    ),
+    # Framing parameters (R, N, L) and retransmission: settings of the line,
+    # not counters.
+    *(
+        VigorSensorDescription(
+            key=f"{key}_{side}",
+            value=_end(row, idx),
+            state_class=SensorStateClass.MEASUREMENT,
+            entity_category=EntityCategory.DIAGNOSTIC,
+        )
+        for key, row in (("retx", "ReTx"), ("nfec", "NFEC"), ("rfec", "RFEC"), ("lysmb", "LYSMB"))
+        for side, idx in (("near", NEAR), ("far", FAR))
     ),
     *(
         _counter(f"{key}_{side}", name, idx, seconds)
         for key, name, seconds in (
             ("crc", "CRC", False),
+            ("fecs", "FECS", True),
             ("es", "ES", True),
             ("ses", "SES", True),
+            ("loss", "LOSS", True),
             ("uas", "UAS", True),
             ("hec", "HEC Errors", False),
+            ("rs_corrections", "RS Corrections", False),
             ("los", "LOS Failure", False),
             ("lof", "LOF Failure", False),
             ("lpr", "LPR Failure", False),
+            ("ncd", "NCD Failure", False),
             ("lcd", "LCD Failure", False),
         )
         for side, idx in (("near", NEAR), ("far", FAR))

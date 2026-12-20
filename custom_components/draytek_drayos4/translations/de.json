@@ -82,6 +82,18 @@
       },
       "lan_link": {
         "name": "{port}-Verbindung"
+      },
+      "trellis_near": {
+        "name": "Trellis Near End"
+      },
+      "bitswap_near": {
+        "name": "Bitswap Near End"
+      },
+      "trellis_far": {
+        "name": "Trellis Far End"
+      },
+      "bitswap_far": {
+        "name": "Bitswap Far End"
       }
     },
     "button": {
@@ -191,6 +203,69 @@
       },
       "last_restart": {
         "name": "Letzter Neustart"
+      },
+      "power_mode": {
+        "name": "Energiesparmodus"
+      },
+      "modem_vendor": {
+        "name": "Hersteller-ID Modem"
+      },
+      "dslam_vendor": {
+        "name": "Hersteller-ID DSLAM"
+      },
+      "path_mode_down": {
+        "name": "Pfadmodus Download"
+      },
+      "path_mode_up": {
+        "name": "Pfadmodus Upload"
+      },
+      "retx_near": {
+        "name": "Retransmission Near End"
+      },
+      "nfec_near": {
+        "name": "NFEC Near End"
+      },
+      "rfec_near": {
+        "name": "RFEC Near End"
+      },
+      "lysmb_near": {
+        "name": "LYSMB Near End"
+      },
+      "fecs_near": {
+        "name": "FEC-Sekunden Near End"
+      },
+      "loss_near": {
+        "name": "Signalverlust-Sekunden Near End"
+      },
+      "rs_corrections_near": {
+        "name": "RS-Korrekturen Near End"
+      },
+      "ncd_near": {
+        "name": "Keine Zellsynchronisation Near End"
+      },
+      "retx_far": {
+        "name": "Retransmission Far End"
+      },
+      "nfec_far": {
+        "name": "NFEC Far End"
+      },
+      "rfec_far": {
+        "name": "RFEC Far End"
+      },
+      "lysmb_far": {
+        "name": "LYSMB Far End"
+      },
+      "fecs_far": {
+        "name": "FEC-Sekunden Far End"
+      },
+      "loss_far": {
+        "name": "Signalverlust-Sekunden Far End"
+      },
+      "rs_corrections_far": {
+        "name": "RS-Korrekturen Far End"
+      },
+      "ncd_far": {
+        "name": "Keine Zellsynchronisation Far End"
       }
     }
   },

@@ -29,13 +29,27 @@ def synced_status() -> DslStatus:
         status="SHOWTIME",
         mode="VDSL2",
         profile="17a",
-        dsl_version="5.12.31.0_B_A60901",
+        dsl_version="08-0B-02-08-01-07",
         stream={
             "Actual Rate": (113742, 46719),
             "Attainable Rate": (124643, 48103),
+            "Path Mode": ("Interleave", "Fast"),
             "Interleave Depth": (8, 1),
         },
-        end={"SNR Margin": (2.9, 7.3), "Attenuation": (11.3, 2.1), "CRC": (175, 0), "LOS Failure": (0, 0)},
+        end={
+            "Trellis": (True, False),
+            "SNR Margin": (2.9, 7.3),
+            "Attenuation": (11.3, 2.1),
+            "CRC": (175, 0),
+            "RS Corrections": (12, 3),
+            "LOS Failure": (0, 0),
+            "NFEC": (32, 32),
+        },
+        raw={
+            "Power Mngt Mode": "DSL_G997_PMS_L0",
+            "Vendor ID": "00000000 00000000",
+            "ATU-C Vendor ID": "00000000 00000000 [XXXX]",
+        },
     )
 
 

@@ -26,18 +26,17 @@ class VigorEntity(CoordinatorEntity[VigorCoordinator]):
         if placeholders:
             self._attr_translation_placeholders = placeholders
         scheme = "https" if entry.data.get(CONF_SSL) else "http"
+        system = coordinator.data.system
+        # Model and firmware come from the dashboard; the MAC lets Home
+        # Assistant match the modem with e.g. a network integration.
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
             manufacturer="DrayTek",
             name="DrayTek Vigor",
+            model=system.model if system else None,
+            sw_version=system.firmware if system else None,
+            connections=(
+                {(CONNECTION_NETWORK_MAC, format_mac(system.mac))} if system and system.mac else set()
+            ),
             configuration_url=f"{scheme}://{entry.data[CONF_HOST]}",
         )
-        if (system := coordinator.data.system) is not None:
-            # Model and firmware come from the dashboard; the MAC lets Home
-            # Assistant match the modem with e.g. a network integration.
-            if system.model:
-                self._attr_device_info["model"] = system.model
-            if system.firmware:
-                self._attr_device_info["sw_version"] = system.firmware
-            if system.mac:
-                self._attr_device_info["connections"] = {(CONNECTION_NETWORK_MAC, format_mac(system.mac))}

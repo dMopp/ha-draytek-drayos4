@@ -74,6 +74,8 @@ def test_dsl_status_info() -> None:
     assert status.dsl_version == "08-0B-02-08-01-07"
     # ATU-C repeats "Vendor ID"; the ATU-R value is kept.
     assert status.raw["Vendor ID"] == "00000000 00000000"
+    assert status.raw["ATU-C Vendor ID"].endswith("[XXXX]")
+    assert status.raw["Power Mngt Mode"] == "DSL_G997_PMS_L0"
 
 
 def test_dsl_status_stream() -> None:

@@ -82,6 +82,18 @@
       },
       "lan_link": {
         "name": "{port} link"
+      },
+      "trellis_near": {
+        "name": "Trellis near end"
+      },
+      "bitswap_near": {
+        "name": "Bitswap near end"
+      },
+      "trellis_far": {
+        "name": "Trellis far end"
+      },
+      "bitswap_far": {
+        "name": "Bitswap far end"
       }
     },
     "button": {
@@ -191,6 +203,69 @@
       },
       "last_restart": {
         "name": "Last restart"
+      },
+      "power_mode": {
+        "name": "Power management mode"
+      },
+      "modem_vendor": {
+        "name": "Modem vendor ID"
+      },
+      "dslam_vendor": {
+        "name": "DSLAM vendor ID"
+      },
+      "path_mode_down": {
+        "name": "Path mode downstream"
+      },
+      "path_mode_up": {
+        "name": "Path mode upstream"
+      },
+      "retx_near": {
+        "name": "Retransmission near end"
+      },
+      "nfec_near": {
+        "name": "NFEC near end"
+      },
+      "rfec_near": {
+        "name": "RFEC near end"
+      },
+      "lysmb_near": {
+        "name": "LYSMB near end"
+      },
+      "fecs_near": {
+        "name": "FEC seconds near end"
+      },
+      "loss_near": {
+        "name": "Loss of signal seconds near end"
+      },
+      "rs_corrections_near": {
+        "name": "RS corrections near end"
+      },
+      "ncd_near": {
+        "name": "No cell delineation near end"
+      },
+      "retx_far": {
+        "name": "Retransmission far end"
+      },
+      "nfec_far": {
+        "name": "NFEC far end"
+      },
+      "rfec_far": {
+        "name": "RFEC far end"
+      },
+      "lysmb_far": {
+        "name": "LYSMB far end"
+      },
+      "fecs_far": {
+        "name": "FEC seconds far end"
+      },
+      "loss_far": {
+        "name": "Loss of signal seconds far end"
+      },
+      "rs_corrections_far": {
+        "name": "RS corrections far end"
+      },
+      "ncd_far": {
+        "name": "No cell delineation far end"
       }
     }
   },

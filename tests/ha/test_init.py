@@ -34,11 +34,28 @@ async def test_setup_creates_entities(hass: HomeAssistant, mock_status: AsyncMoc
     assert hass.states.get("sensor.draytek_vigor_snr_margin_downstream").state == "2.9"
     assert hass.states.get("button.draytek_vigor_reboot_modem") is not None
 
-    # Error counters and interleave depth exist but start disabled.
+    # Every value of the DSL status page is an enabled entity.
+    expected = {
+        "sensor.draytek_vigor_crc_near_end": "175",
+        "sensor.draytek_vigor_rs_corrections_far_end": "3",
+        "sensor.draytek_vigor_loss_of_signal_near_end": "0",
+        "sensor.draytek_vigor_interleave_depth_downstream": "8",
+        "sensor.draytek_vigor_path_mode_downstream": "Interleave",
+        "sensor.draytek_vigor_nfec_near_end": "32",
+        "sensor.draytek_vigor_power_management_mode": "DSL_G997_PMS_L0",
+        "sensor.draytek_vigor_dslam_vendor_id": "00000000 00000000 [XXXX]",
+        "binary_sensor.draytek_vigor_trellis_near_end": "on",
+        "binary_sensor.draytek_vigor_trellis_far_end": "off",
+        "binary_sensor.draytek_vigor_bitswap_near_end": "unknown",
+        "sensor.draytek_vigor_fec_seconds_near_end": "unknown",
+    }
+    assert {entity_id: hass.states.get(entity_id).state for entity_id in expected} == expected
     registry = er.async_get(hass)
-    for entity_id in ("sensor.draytek_vigor_loss_of_signal_near_end", "sensor.draytek_vigor_interleave_depth_downstream"):
-        entry = registry.async_get(entity_id)
-        assert entry is not None and entry.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    assert not [
+        entry.entity_id
+        for entry in er.async_entries_for_config_entry(registry, config_entry.entry_id)
+        if entry.disabled_by is not None
+    ]
 
     assert await hass.config_entries.async_unload(config_entry.entry_id)
     assert config_entry.state is ConfigEntryState.NOT_LOADED
