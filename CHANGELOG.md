@@ -7,6 +7,14 @@ release note.
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-21
+
+### Added
+- README: how to poll the modem less often with Home Assistant's own polling switch and an automation.
+
+### Changed
+- The test workflow installs Home Assistant's own dependency versions, so new releases of its libraries no longer break the tests.
+
 ### Fixed
 - Inline scripts on the modem's pages are also recognised when their end tag contains whitespace or attributes (`</script >`). Found by CodeQL; the tested firmware does not write such tags.
 
@@ -36,7 +44,8 @@ release note.
 - Polls every 5 minutes, because the modem builds its DSL status page slowly.
 - Reboot button with the current configuration (not yet tested on a real modem).
 
-[Unreleased]: https://github.com/dMopp/ha-draytek-drayos4/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/dMopp/ha-draytek-drayos4/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/dMopp/ha-draytek-drayos4/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/dMopp/ha-draytek-drayos4/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/dMopp/ha-draytek-drayos4/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/dMopp/ha-draytek-drayos4/releases/tag/v0.1.0

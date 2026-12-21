@@ -45,13 +45,19 @@ jobs:
           python-version: ${{ matrix.python }}
           cache: "pip"
 
-      # The matrix value holds several arguments.
+      # The matrix value holds several arguments. The second install pins Home
+      # Assistant's own dependencies (e.g. habluetooth, used by its test
+      # fixtures) to the versions that Home Assistant release expects, so new
+      # releases of those libraries cannot break the tests.
       - name: "Install dependencies"
         env:
           INSTALL: ${{ matrix.install }}
         run: |
           read -ra args <<< "$INSTALL"
           python3 -m pip install "${args[@]}"
+          ha=$(python3 -c "import importlib.metadata as m; print(m.version('homeassistant'))")
+          python3 -m pip install "${args[@]}" \
+            -c "https://raw.githubusercontent.com/home-assistant/core/${ha}/homeassistant/package_constraints.txt"
 
       # pytest-cov comes with the test plugin. The Silver tier of the quality
       # scale asks for more than 95 %.
