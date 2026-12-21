@@ -87,7 +87,14 @@ A modem on the same network is also discovered by DHCP. A new address is set und
 
 ## Polling
 
-The modem is polled **every 5 minutes**; a poll takes about 15 seconds. Each poll logs in, reads the DSL status and the uptimes, and logs out again. Model, firmware, MAC and the LAN ports are read on the first poll and then about once an hour. Following the Home Assistant integration rules the interval is not an option; for an extra update in between, call the *Update entity* action (`homeassistant.update_entity`) on one of the entities.
+The modem is polled **every 5 minutes**; a poll takes about 15 seconds. Each poll logs in, reads the DSL status and the uptimes, and logs out again. Model, firmware, MAC and the LAN ports are read on the first poll and then on every 12th poll (about once an hour). Following the Home Assistant integration rules the interval is not an option of the integration: Home Assistant has its own built-in way to set any interval, and it works the same for every polling integration.
+
+To poll less often (or at times of your choice), which also means being logged out of the web UI less often:
+
+1. *Settings → Devices & services → DrayTek Vigor (DrayOS 4)* → ⋮ of the entry → *System options*, and turn off *Enable polling for updates*.
+2. Create an automation with a *Time pattern* trigger, e.g. minutes `/15` for every 15 minutes, and the action *Update entity* (`homeassistant.update_entity`) on any one entity of the modem. One call refreshes all entities of the entry.
+
+For an extra update in between, call the same action by hand or from any other automation.
 
 ### Working in the modem's web UI
 
