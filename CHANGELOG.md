@@ -7,6 +7,10 @@ release note.
 
 ## [Unreleased]
 
+### Fixed
+- DHCP discovery moves an entry to a new address only when nothing answers at the old one any more. Before, a rejected login or a busy modem was enough, and the login was then sent to the new address.
+- The reboot button reports an error when the connection for the reboot request itself fails, instead of assuming the reboot was accepted.
+
 ## [0.2.2] - 2026-12-21
 
 ### Added

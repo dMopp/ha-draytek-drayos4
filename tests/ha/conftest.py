@@ -96,6 +96,16 @@ def mock_status(dashboard) -> Generator[AsyncMock]:
 
 
 @pytest.fixture
+def answers() -> Generator[AsyncMock]:
+    """Whether something still answers at the entry's address."""
+    with patch(
+        "custom_components.draytek_drayos4.api.VigorClient.async_answers",
+        return_value=True,
+    ) as mock:
+        yield mock
+
+
+@pytest.fixture
 def config_entry() -> MockConfigEntry:
     return MockConfigEntry(
         domain=DOMAIN, unique_id=MAC, data=dict(ENTRY_DATA), title=f"Vigor {HOST}"
