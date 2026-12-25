@@ -7,6 +7,9 @@ release note.
 
 ## [Unreleased]
 
+### Fixed
+- No more deprecation warnings about `DeviceInfo` in the log on Home Assistant 2026.12.
+
 ## [0.3.0] - 2026-12-25
 
 ### Added

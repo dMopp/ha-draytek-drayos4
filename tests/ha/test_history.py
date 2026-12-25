@@ -283,6 +283,7 @@ async def test_firmware_update_shows_on_the_device(
     hass: HomeAssistant,
     dashboard: dict[str, SystemStatus | None],
     config_entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     _modem(dashboard)
     await _setup(hass, config_entry)
@@ -293,3 +294,4 @@ async def test_firmware_update_shows_on_the_device(
             dr.async_get(hass), config_entry.entry_id
         )
         assert device.sw_version == "4.2.8"
+    assert "DeviceInfo" not in caplog.text  # deprecated access, from 2026.12 on
