@@ -271,13 +271,13 @@
   },
   "exceptions": {
     "reboot_failed": {
-      "message": "Reboot failed: {error}"
+      "message": "The modem could not be reached or did not accept the reboot."
     },
     "login_rejected": {
-      "message": "The modem rejected the login: {error}"
+      "message": "The modem rejected the login."
     },
     "update_failed": {
-      "message": "Cannot read the status of the modem: {error}"
+      "message": "Cannot read the status of the modem."
     }
   }
 }

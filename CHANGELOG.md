@@ -7,6 +7,11 @@ release note.
 
 ## [Unreleased]
 
+### Changed
+- Error messages are fully translated; what the modem answered is in the debug log.
+- README: the automatic move to a new address, and an example that also notices a modem without power.
+- The release ZIP contains LICENSE and NOTICE.
+
 ## [0.2.2] - 2026-12-21
 
 ### Added

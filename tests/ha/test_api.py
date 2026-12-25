@@ -51,6 +51,8 @@ class FakeModem:
         self.drop_reboot = False
         self.broken: set[str] = set()  # fids answered with an unusable page
         self.expire_on: str | None = None  # fid at which the session is dropped
+        self.page_status = 200
+        self.drop_logout = False
 
     def app(self) -> web.Application:
         app = web.Application()
@@ -94,6 +96,8 @@ class FakeModem:
 
     async def _logout(self, request: web.Request) -> web.StreamResponse:
         self.requests.append("logout")
+        if self.drop_logout and request.transport is not None:
+            request.transport.close()
         if (
             cookie := self._session(request, request.query.get("sFormAuthStr"))
         ) is not None:
@@ -129,7 +133,10 @@ class FakeModem:
             return web.Response(text=UNRENDERED, content_type="text/html")
         page = (FIXTURES / PAGES[fid][1]).read_text(encoding="latin-1")
         return web.Response(
-            body=page.encode("latin-1"), content_type="text/html", charset="iso-8859-1"
+            status=self.page_status,
+            body=page.encode("latin-1"),
+            content_type="text/html",
+            charset="iso-8859-1",
         )
 
     async def _reboot(self, request: web.Request) -> web.StreamResponse:
@@ -252,6 +259,29 @@ async def test_unrendered_dsl_page(
         await client.async_get_status()
     await client.async_close()
     assert fake.sessions == {}
+
+
+async def test_page_error(
+    hass: HomeAssistant, modem: tuple[FakeModem, TestServer]
+) -> None:
+    fake, server = modem
+    fake.page_status = 500
+    client = await _client(hass, server)
+    with pytest.raises(CannotConnect, match="page 2356 answered HTTP 500"):
+        await client.async_get_status()
+    await client.async_close()
+    assert fake.requests[-1] == "logout"
+
+
+async def test_failed_logout_keeps_the_values(
+    hass: HomeAssistant, modem: tuple[FakeModem, TestServer]
+) -> None:
+    fake, server = modem
+    fake.drop_logout = True
+    client = await _client(hass, server)
+    dsl, _system = await client.async_get_status()
+    await client.async_close()
+    assert dsl.status == "SHOWTIME"
 
 
 async def test_without_dashboard(

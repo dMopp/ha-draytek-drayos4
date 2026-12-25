@@ -34,13 +34,15 @@ Near end is the downstream side, far end the upstream side. The counters restart
 
 ### Example
 
-Get a notification when the DSL line has been down for two minutes:
+Get a notification when the DSL line has been down, or the modem has not answered, for two minutes:
 
 ```yaml
 triggers:
   - trigger: state
     entity_id: binary_sensor.draytek_vigor_dsl_sync
-    to: "off"
+    to:
+      - "off"
+      - unavailable
     for: "00:02:00"
 actions:
   - action: notify.notify
@@ -83,7 +85,7 @@ Copy `custom_components/draytek_drayos4` into your `config/custom_components` fo
 
 **Be patient:** DrayOS takes about 12 seconds to build its DSL status page, so adding the integration, reconfiguring it and every reload take about 15 seconds. During a reload the entities show *unavailable* until the first poll is done.
 
-A modem on the same network is also discovered by DHCP. A new address is set under the integration's ⋮ → *Reconfigure*.
+A modem on the same network is also discovered by DHCP. An entry set up by IP address follows the modem to a new address on its own when Home Assistant sees it there by DHCP and nothing answers at the old one. In any other case, set the new address under the integration's ⋮ → *Reconfigure*.
 
 ## Polling
 
@@ -115,6 +117,7 @@ For an extra update in between, call the same action by hand or from any other a
 
 - **Cannot connect:** check the address, and that the modem's management settings allow HTTP or HTTPS from Home Assistant's network.
 - **Login rejected:** after three rejected logins in a row Home Assistant asks for the password again (a notice appears under *Settings → Devices & services*).
+- **Details of an error:** turn on *Enable debug logging* in the ⋮ menu of the integration; the log then says what the modem answered.
 - **Diagnostics:** the integration's diagnostics download contains the last parsed values, with user, password and MAC address redacted. Attach it to an issue.
 
 ## Removing
