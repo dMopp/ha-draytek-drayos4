@@ -197,6 +197,20 @@ class VigorClient:
         async with self._logged_in():
             return await self._status_unlocked()
 
+    async def async_answers(self) -> bool:
+        """Whether anything is still at the modem's address; sends no login."""
+        async with self._lock:
+            try:
+                await self._request("GET", "/")
+            except CannotConnect as err:
+                # A dropped connection or a failed TLS handshake is an answer too.
+                return isinstance(err.__cause__, aiohttp.ClientSSLError) or (
+                    not isinstance(
+                        err.__cause__, aiohttp.ClientConnectorError | TimeoutError
+                    )
+                )
+        return True
+
     async def async_reboot(self) -> None:
         """Reboot the modem with its current configuration (about 1-2 min offline).
 
@@ -214,6 +228,8 @@ class VigorClient:
                     "POST", REBOOT_PATH, data=form
                 )
             except CannotConnect as err:
+                if isinstance(err.__cause__, aiohttp.ClientConnectorError):
+                    raise  # no connection, so the request never went out
                 # The request went out; a modem that drops the connection while
                 # going down has most likely accepted it.
                 _LOGGER.warning(

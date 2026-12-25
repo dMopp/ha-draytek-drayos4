@@ -13,8 +13,9 @@ import base64
 from collections.abc import AsyncGenerator
 from pathlib import Path
 from typing import Any
+from unittest.mock import Mock, patch
 
-from aiohttp import web
+from aiohttp import ClientConnectorError, ClientConnectorSSLError, web
 from aiohttp.test_utils import TestServer
 from homeassistant.core import HomeAssistant
 import pytest
@@ -26,6 +27,7 @@ from custom_components.draytek_drayos4.api import (
     InvalidAuth,
     VigorClient,
 )
+from custom_components.draytek_drayos4.protocol import REBOOT_PATH
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 COOKIE = "SESSION_ID_VIGOR"
@@ -49,6 +51,7 @@ class FakeModem:
         self.reboots: list[dict[str, str]] = []
         self.reboot_response: web.StreamResponse | None = None
         self.drop_reboot = False
+        self.drop_root = False
         self.broken: set[str] = set()  # fids answered with an unusable page
         self.expire_on: str | None = None  # fid at which the session is dropped
         self.page_status = 200
@@ -60,6 +63,7 @@ class FakeModem:
         app.router.add_get("/cgi-bin/wlogout.cgi", self._logout)
         app.router.add_get("/cgi-bin/V2X00.cgi", self._menu)
         app.router.add_get("/cgi-bin/cgidashboard.cgi", self._menu)
+        app.router.add_get("/", self._root)
         app.router.add_get("/doc/MNatOp.htm", self._doc)
         app.router.add_post("/cgi-bin/reboot.cgi", self._reboot)
         for path, _fixture in PAGES.values():
@@ -77,6 +81,12 @@ class FakeModem:
     @staticmethod
     def _redirect(location: str) -> web.Response:
         return web.Response(status=302, headers={"Location": location}, text="moved")
+
+    async def _root(self, request: web.Request) -> web.StreamResponse:
+        self.requests.append("root")
+        if self.drop_root and request.transport is not None:
+            request.transport.close()
+        return self._redirect("/weblogin.htm")
 
     async def _login(self, request: web.Request) -> web.StreamResponse:
         self.requests.append("login")
@@ -359,6 +369,54 @@ async def test_unreachable(
     await client.async_close()
 
 
+async def test_answers(
+    hass: HomeAssistant, modem: tuple[FakeModem, TestServer]
+) -> None:
+    fake, server = modem
+    client = await _client(hass, server, password="wrong")
+    assert await client.async_answers()
+    await server.close()
+    assert not await client.async_answers()
+    await client.async_close()
+    # It never logs in.
+    assert fake.requests == ["root"]
+
+
+async def test_dropped_connection_is_an_answer(
+    hass: HomeAssistant, modem: tuple[FakeModem, TestServer]
+) -> None:
+    fake, server = modem
+    fake.drop_root = True
+    client = await _client(hass, server)
+    assert await client.async_answers()
+    await client.async_close()
+
+
+@pytest.mark.parametrize(
+    ("error", "answers"),
+    [
+        pytest.param(
+            ClientConnectorSSLError(Mock(), OSError("handshake")), True, id="tls"
+        ),
+        pytest.param(
+            ClientConnectorError(Mock(), OSError("no route")), False, id="unreachable"
+        ),
+        pytest.param(TimeoutError(), False, id="timeout"),
+    ],
+)
+async def test_answers_by_error(
+    hass: HomeAssistant,
+    modem: tuple[FakeModem, TestServer],
+    error: Exception,
+    answers: bool,
+) -> None:
+    _fake, server = modem
+    client = await _client(hass, server)
+    with patch.object(client._session, "request", side_effect=error):
+        assert await client.async_answers() is answers
+    await client.async_close()
+
+
 async def test_reboot(hass: HomeAssistant, modem: tuple[FakeModem, TestServer]) -> None:
     fake, server = modem
     client = await _client(hass, server)
@@ -392,6 +450,29 @@ async def test_reboot_connection_dropped(
     await client.async_reboot()
     await client.async_close()
     assert len(fake.reboots) == 1
+
+
+async def test_reboot_not_sent(
+    hass: HomeAssistant, modem: tuple[FakeModem, TestServer]
+) -> None:
+    """No connection for the reboot request: the modem never got it."""
+    fake, server = modem
+    client = await _client(hass, server)
+    refused = ClientConnectorError(Mock(), ConnectionRefusedError())
+    request = client._session.request
+
+    def refuse_reboot(method: str, url: str, **kwargs: Any) -> Any:
+        if url.endswith(REBOOT_PATH):
+            raise refused
+        return request(method, url, **kwargs)
+
+    with (
+        patch.object(client._session, "request", refuse_reboot),
+        pytest.raises(CannotConnect),
+    ):
+        await client.async_reboot()
+    await client.async_close()
+    assert fake.reboots == []
 
 
 async def test_reboot_page_unusable(

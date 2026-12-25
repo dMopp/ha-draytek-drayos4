@@ -38,6 +38,12 @@ the session's form token for every later request.
 The modem allows one web session: a login and logout by the integration ended
 a browser session on the same modem in a test.
 
+### Without a session
+
+`GET /` answers with a `302` to `/weblogin.htm`. The integration uses this
+request, which sends no login, to see whether anything is still at the modem's
+address before DHCP discovery moves an entry to another one.
+
 ## Pages
 
 `GET /cgi-bin/V2X00.cgi?sFormAuthStr=…&fid=N` answers with a `302` to the page
