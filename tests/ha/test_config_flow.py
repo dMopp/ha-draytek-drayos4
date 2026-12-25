@@ -19,9 +19,12 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.draytek_drayos4 import async_create_client
 from custom_components.draytek_drayos4.api import CannotConnect, InvalidAuth
-from custom_components.draytek_drayos4.const import DOMAIN
+from custom_components.draytek_drayos4.const import (
+    DOMAIN,
+    LOGIN_REJECTIONS_BEFORE_REAUTH,
+)
 
-from .conftest import ENTRY_DATA, HOST, MAC, synced_status
+from .conftest import ENTRY_DATA, HOST, MAC
 
 OTHER_MAC = "00:1d:aa:00:00:02"
 NEW_HOST = "192.168.1.3"
@@ -224,7 +227,7 @@ async def test_dhcp_dashboard_mac_already_configured(
 
 
 async def test_dhcp_moves_a_known_modem_to_its_new_address(
-    hass: HomeAssistant, mock_status: AsyncMock, config_entry
+    hass: HomeAssistant, mock_status: AsyncMock, answers: AsyncMock, config_entry
 ) -> None:
     """The modem moved right after a good poll: the DHCP packet comes first."""
     config_entry.add_to_hass(hass)
@@ -232,8 +235,7 @@ async def test_dhcp_moves_a_known_modem_to_its_new_address(
     await hass.async_block_till_done()
     assert config_entry.runtime_data.last_update_success
 
-    # Nothing answers at the old address; the reload then finds the modem at the new one.
-    mock_status.side_effect = [CannotConnect("timeout"), synced_status()]
+    answers.return_value = False
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_DHCP}, data=dhcp()
     )
@@ -247,22 +249,68 @@ async def test_dhcp_moves_a_known_modem_to_its_new_address(
     )  # reloaded with the new address
 
 
+async def test_dhcp_moves_an_entry_that_could_not_be_set_up(
+    hass: HomeAssistant, mock_status: AsyncMock, answers: AsyncMock, config_entry
+) -> None:
+    """The modem moved while Home Assistant was down."""
+    mock_status.side_effect = CannotConnect("timeout")
+    config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert config_entry.state is ConfigEntryState.SETUP_RETRY
+
+    answers.return_value = False
+    mock_status.side_effect = None
+    await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_DHCP}, data=dhcp()
+    )
+    await hass.async_block_till_done()
+    assert config_entry.data["host"] == NEW_HOST
+    assert config_entry.state is ConfigEntryState.LOADED
+
+
+@pytest.mark.parametrize(
+    ("error", "attempts", "state"),
+    [
+        pytest.param(None, 1, ConfigEntryState.LOADED, id="loaded"),
+        pytest.param(
+            CannotConnect("login answered HTTP 503"),
+            1,
+            ConfigEntryState.SETUP_RETRY,
+            id="busy",
+        ),
+        pytest.param(
+            InvalidAuth("login rejected"),
+            LOGIN_REJECTIONS_BEFORE_REAUTH,
+            ConfigEntryState.SETUP_ERROR,
+            id="login rejected",
+        ),
+    ],
+)
 async def test_dhcp_does_not_move_a_modem_that_still_answers(
-    hass: HomeAssistant, mock_status: AsyncMock, config_entry
+    hass: HomeAssistant,
+    mock_status: AsyncMock,
+    answers: AsyncMock,
+    config_entry,
+    error: Exception | None,
+    attempts: int,
+    state: ConfigEntryState,
 ) -> None:
     """Another address for the MAC while the old one works: a second interface
     or a forged DHCP packet. The login must not go there."""
+    mock_status.side_effect = error
     config_entry.add_to_hass(hass)
-    assert await hass.config_entries.async_setup(config_entry.entry_id)
-    await hass.async_block_till_done()
-    polls = mock_status.await_count
+    for _ in range(attempts):
+        await hass.config_entries.async_reload(config_entry.entry_id)
+        await hass.async_block_till_done()
+    assert config_entry.state is state
 
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_DHCP}, data=dhcp()
     )
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
-    assert mock_status.await_count == polls + 1  # asked the old address
+    answers.assert_awaited_once()
     assert config_entry.data["host"] == HOST
     assert config_entry.title == f"Vigor {HOST}"
 
@@ -284,8 +332,9 @@ async def test_dhcp_no_entry_twice_when_an_old_entry_takes_the_mac(
 
 
 async def test_dhcp_keeps_a_title_set_by_the_user(
-    hass: HomeAssistant, mock_status: AsyncMock, config_entry
+    hass: HomeAssistant, mock_status: AsyncMock, answers: AsyncMock, config_entry
 ) -> None:
+    answers.return_value = False
     config_entry.add_to_hass(hass)
     hass.config_entries.async_update_entry(config_entry, title="Basement")
     result = await hass.config_entries.flow.async_init(
