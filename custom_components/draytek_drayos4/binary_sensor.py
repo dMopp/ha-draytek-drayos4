@@ -7,7 +7,7 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntity,
 )
 from homeassistant.const import EntityCategory
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import VigorConfigEntry, VigorCoordinator
@@ -29,9 +29,19 @@ async def async_setup_entry(
         for key, row in (("trellis", "Trellis"), ("bitswap", "Bitswap"))
         for idx, side in enumerate(("near", "far"))
     ]
-    if (system := coordinator.data.system) is not None:
-        entities += [VigorPortLinkSensor(coordinator, port) for port in system.ports]
     async_add_entities(entities)
+    known: set[str] = set()
+
+    @callback
+    def add_ports() -> None:
+        """Add the LAN ports once the dashboard, which may fail at first, has them."""
+        system = coordinator.data.system
+        if system is not None and (new := system.ports.keys() - known):
+            known.update(new)
+            async_add_entities(VigorPortLinkSensor(coordinator, p) for p in sorted(new))
+
+    add_ports()
+    entry.async_on_unload(coordinator.async_add_listener(add_ports))
 
 
 class VigorSyncSensor(VigorEntity, BinarySensorEntity):

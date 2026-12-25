@@ -20,7 +20,7 @@ This is a fork of [skornehl/ha-draytek-vigor](https://github.com/skornehl/ha-dra
 | Platform | Entities |
 | --- | --- |
 | Binary sensor | DSL sync, LAN1 and LAN2 link |
-| Sensor | Line status, sync rate and attainable rate (down/up, in Mbit/s), SNR margin (down/up), attenuation (near/far end), CRC, ES, SES and UAS (near/far end), DSL connected since, last restart, mode, profile, DSL firmware |
+| Sensor | Line status, sync rate and attainable rate (down/up, in Mbit/s), SNR margin (down/up), attenuation (near/far end), CRC, ES, SES and UAS (near/far end), DSL connected since, DSL resyncs, last restart, mode, profile, DSL firmware |
 | Button | Reboot modem (with the current configuration, never factory defaults) |
 
 These further values of the DSL status page exist too, but start **disabled**; enable the ones you want under the device's entities:
@@ -30,7 +30,11 @@ These further values of the DSL status page exist too, but start **disabled**; e
 - Retransmission and the framing parameters NFEC, RFEC and LYSMB (near/far end); these are line settings, not error counters
 - Power management mode, modem vendor ID and DSLAM vendor ID (the DSLAM's shows its chipset, e.g. `[BDCM]`)
 
-Near end is the downstream side, far end the upstream side. The counters restart at 0 with every resync; their `total_increasing` state class keeps long-term statistics intact. All texts are in English and German.
+Near end is the downstream side, far end the upstream side. The counters restart at 0 with every resync; their `total_increasing` state class keeps long-term statistics intact.
+
+*DSL resyncs* counts from when it was added and survives restarts. It goes up when the modem's DSL uptime started over, so it also counts a short loss that no poll saw. Several resyncs between two polls count as one, and one within 90 seconds of the last is not counted. If the clock of Home Assistant jumps forward by 90 seconds or more, that counts as a resync too.
+
+All texts are in English and German.
 
 ### Example
 

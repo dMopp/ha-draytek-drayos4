@@ -204,6 +204,9 @@
       "last_restart": {
         "name": "Last restart"
       },
+      "resyncs": {
+        "name": "DSL resyncs"
+      },
       "power_mode": {
         "name": "Power management mode"
       },
