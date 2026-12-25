@@ -274,13 +274,13 @@
   },
   "exceptions": {
     "reboot_failed": {
-      "message": "Neustart fehlgeschlagen: {error}"
+      "message": "Das Modem war nicht erreichbar oder hat den Neustart nicht angenommen."
     },
     "login_rejected": {
-      "message": "Das Modem hat die Anmeldung abgelehnt: {error}"
+      "message": "Das Modem hat die Anmeldung abgelehnt."
     },
     "update_failed": {
-      "message": "Status des Modems nicht lesbar: {error}"
+      "message": "Der Status des Modems ist nicht lesbar."
     }
   }
 }

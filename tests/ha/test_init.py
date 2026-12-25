@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from unittest.mock import AsyncMock, patch
 
 from homeassistant.config_entries import SOURCE_IGNORE, SOURCE_REAUTH, ConfigEntryState
@@ -158,7 +159,11 @@ async def test_partial_dashboard_is_unknown(
     ],
 )
 async def test_poll_errors_are_translated(
-    hass: HomeAssistant, mock_status: AsyncMock, config_entry, error, key
+    hass: HomeAssistant,
+    mock_status: AsyncMock,
+    config_entry,
+    error,
+    key,
 ) -> None:
     config_entry.add_to_hass(hass)
     await hass.config_entries.async_setup(config_entry.entry_id)
@@ -171,8 +176,22 @@ async def test_poll_errors_are_translated(
     assert isinstance(coordinator.last_exception, UpdateFailed)
     assert coordinator.last_exception.translation_domain == DOMAIN
     assert coordinator.last_exception.translation_key == key
-    assert coordinator.last_exception.translation_placeholders == {"error": str(error)}
+    assert coordinator.last_exception.translation_placeholders is None
     assert hass.states.get("sensor.draytek_vigor_line_status").state == "unavailable"
+
+
+async def test_poll_error_details_are_in_the_debug_log(
+    hass: HomeAssistant,
+    mock_status: AsyncMock,
+    config_entry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    mock_status.side_effect = CannotConnect("page 2356 answered HTTP 500")
+    config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert "Poll failed: page 2356 answered HTTP 500" in caplog.text
 
 
 async def test_repeated_rejections_ask_for_a_password(
@@ -243,8 +262,28 @@ async def test_diagnostics_redact_login(
     assert diag["status"]["system"]["mac"] == "**REDACTED**"
 
 
+@pytest.mark.parametrize(
+    ("error", "key", "message"),
+    [
+        (
+            CannotConnect("reboot not accepted (HTTP 500)"),
+            "reboot_failed",
+            "The modem could not be reached or did not accept the reboot",
+        ),
+        (
+            InvalidAuth("login rejected"),
+            "login_rejected",
+            "The modem rejected the login",
+        ),
+    ],
+)
 async def test_reboot_failure_is_translated(
-    hass: HomeAssistant, mock_status: AsyncMock, config_entry
+    hass: HomeAssistant,
+    mock_status: AsyncMock,
+    config_entry,
+    error: Exception,
+    key: str,
+    message: str,
 ) -> None:
     config_entry.add_to_hass(hass)
     await hass.config_entries.async_setup(config_entry.entry_id)
@@ -253,7 +292,7 @@ async def test_reboot_failure_is_translated(
     with (
         patch(
             "custom_components.draytek_drayos4.api.VigorClient.async_reboot",
-            new=AsyncMock(side_effect=CannotConnect("reboot not accepted (rid 2033)")),
+            new=AsyncMock(side_effect=error),
         ),
         pytest.raises(HomeAssistantError) as err,
     ):
@@ -264,8 +303,8 @@ async def test_reboot_failure_is_translated(
             blocking=True,
         )
     assert err.value.translation_domain == DOMAIN
-    assert err.value.translation_key == "reboot_failed"
-    assert str(err.value) == "Reboot failed: reboot not accepted (rid 2033)"
+    assert err.value.translation_key == key
+    assert str(err.value) == message
 
 
 # Entries set up without the dashboard are keyed by host; the first poll

@@ -10,6 +10,11 @@ release note.
 ### Added
 - DSL resyncs: a counter that also notices a resync between two polls, and one while Home Assistant was not running.
 
+### Changed
+- Error messages are fully translated; what the modem answered is in the debug log.
+- README: the automatic move to a new address, and an example that also notices a modem without power.
+- The release ZIP contains LICENSE and NOTICE.
+
 ### Fixed
 - DHCP discovery moves an entry to a new address only when nothing answers at the old one any more. Before, a rejected login or a busy modem was enough, and the login was then sent to the new address.
 - The reboot button reports an error when the connection for the reboot request itself fails, instead of assuming the reboot was accepted.

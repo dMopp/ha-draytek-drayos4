@@ -61,8 +61,8 @@ class VigorClient:
     """Reads the modem's web pages; each poll is one login, a few pages and a logout.
 
     A web session on DrayOS times out after a few minutes of no use, which
-    is shorter than the poll interval, and the modem only allows a few at
-    once, so no session is kept between polls.
+    is shorter than the poll interval, and the modem allows only one at a
+    time, so no session is kept between polls.
     """
 
     def __init__(

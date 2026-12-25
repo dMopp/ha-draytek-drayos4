@@ -107,7 +107,10 @@ jobs:
       # after the version commit, so the ZIP carries the new manifest version.
       - name: Build the ZIP
         working-directory: custom_components/draytek_drayos4
-        run: zip -r -X "$RUNNER_TEMP/draytek_drayos4.zip" .
+        run: |
+          zip -r -X "$RUNNER_TEMP/draytek_drayos4.zip" .
+          # The MIT license asks for its notice in every copy.
+          zip -j -X "$RUNNER_TEMP/draytek_drayos4.zip" ../../LICENSE ../../NOTICE
 
       # The ZIP is attached when the release is created, so no release is ever
       # published without the file HACS asks for.

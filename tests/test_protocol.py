@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import base64
 from pathlib import Path
+import re
 
 import pytest
 
@@ -38,6 +39,14 @@ DSL = _page("dsl_status_showtime_fw4_2_7.html")
 PHYSICAL = _page("physical_connection_fw4_2_7.html")
 DASHBOARD = _page("dashboard_fw4_2_7.html")
 REBOOT = _page("reboot_fw4_2_7.html")
+
+
+@pytest.mark.parametrize("page", [DSL, PHYSICAL, DASHBOARD, REBOOT])
+def test_fixtures_hide_the_mac(page: str) -> None:
+    """The modem also prints pieces of its MAC as 32-bit numbers in aryBwType."""
+    numbers = re.findall(r'"(\d{9,10})"', page)
+    text = b"".join(int(number).to_bytes(4) for number in numbers).decode()
+    assert "00-1D-AA-00-00-01".startswith(text)
 
 
 def test_login_form_encodes_credentials() -> None:

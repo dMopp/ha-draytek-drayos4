@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+import logging
+
 from homeassistant.components.button import ButtonDeviceClass, ButtonEntity
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .api import VigorError
+from .api import InvalidAuth, VigorError
 from .const import DOMAIN
 from .coordinator import VigorConfigEntry
 from .entity import VigorEntity
+
+_LOGGER = logging.getLogger(__name__)
 
 # One reboot request at a time.
 PARALLEL_UPDATES = 1
@@ -39,9 +43,13 @@ class VigorRebootButton(VigorEntity, ButtonEntity):
     async def async_press(self) -> None:
         try:
             await self.coordinator.client.async_reboot()
+        except InvalidAuth as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="login_rejected"
+            ) from err
         except VigorError as err:
+            _LOGGER.debug("Reboot failed: %s", err)
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key="reboot_failed",
-                translation_placeholders={"error": str(err)},
             ) from err
