@@ -13,7 +13,7 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import EntityCategory, UnitOfDataRate, UnitOfTime
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
 
@@ -181,8 +181,8 @@ SENSORS: tuple[VigorSensorDescription, ...] = (
     ),
 )
 
-# From the dashboard and the physical connection page; only set up when the
-# first poll got them.
+# From the dashboard and the physical connection page; set up once a poll got
+# one of them.
 SYSTEM_SENSORS: tuple[VigorSensorDescription, ...] = (
     VigorSensorDescription(
         key="line_up_since",
@@ -195,6 +195,12 @@ SYSTEM_SENSORS: tuple[VigorSensorDescription, ...] = (
         device_class=SensorDeviceClass.TIMESTAMP,
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
+    VigorSensorDescription(
+        key="resyncs",
+        value=lambda d: d.resyncs,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
 )
 
 
@@ -204,10 +210,18 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     coordinator = entry.runtime_data
-    entities: list[SensorEntity] = [VigorSensor(coordinator, d) for d in SENSORS]
-    if coordinator.data.system is not None:
-        entities += [VigorSensor(coordinator, d) for d in SYSTEM_SENSORS]
-    async_add_entities(entities)
+    async_add_entities(VigorSensor(coordinator, d) for d in SENSORS)
+    added = False
+
+    @callback
+    def add_system_sensors() -> None:
+        nonlocal added
+        if not added and coordinator.data.system is not None:
+            added = True
+            async_add_entities(VigorSensor(coordinator, d) for d in SYSTEM_SENSORS)
+
+    add_system_sensors()
+    entry.async_on_unload(coordinator.async_add_listener(add_system_sensors))
 
 
 class VigorSensor(VigorEntity, SensorEntity):
