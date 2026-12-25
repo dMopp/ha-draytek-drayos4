@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from homeassistant.const import CONF_HOST, CONF_SSL
 from homeassistant.helpers.device_registry import (
     CONNECTION_NETWORK_MAC,
@@ -14,16 +16,20 @@ from .const import DOMAIN
 from .coordinator import VigorCoordinator
 
 
-def device_info(coordinator: VigorCoordinator) -> DeviceInfo:
-    """The modem; values the dashboard did not give are left out, not cleared."""
+def device_info(coordinator: VigorCoordinator) -> dict[str, Any]:
+    """The modem; values the dashboard did not give are left out, not cleared.
+
+    A plain dict: from Home Assistant 2026.12 on, DeviceInfo is a dataclass that
+    warns when it is filled by key or unpacked.
+    """
     entry = coordinator.config_entry
     scheme = "https" if entry.data.get(CONF_SSL) else "http"
-    info = DeviceInfo(
-        identifiers={(DOMAIN, entry.entry_id)},
-        manufacturer="DrayTek",
-        name="DrayTek Vigor",
-        configuration_url=f"{scheme}://{entry.data[CONF_HOST]}",
-    )
+    info: dict[str, Any] = {
+        "identifiers": {(DOMAIN, entry.entry_id)},
+        "manufacturer": "DrayTek",
+        "name": "DrayTek Vigor",
+        "configuration_url": f"{scheme}://{entry.data[CONF_HOST]}",
+    }
     if (system := coordinator.data.system) is None:
         return info
     if system.model:
@@ -52,4 +58,5 @@ class VigorEntity(CoordinatorEntity[VigorCoordinator]):
         self._attr_translation_key = translation_key or key
         if placeholders:
             self._attr_translation_placeholders = placeholders
-        self._attr_device_info = device_info(coordinator)
+        # Before 2026.12 DeviceInfo is a TypedDict, which mypy cannot unpack into.
+        self._attr_device_info = DeviceInfo(**device_info(coordinator))  # type: ignore[typeddict-item]
