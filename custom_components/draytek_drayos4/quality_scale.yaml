@@ -99,8 +99,8 @@ rules:
     status: done
     comment: >-
       DHCP discovery, including registered devices, moves an entry set up by
-      IP address to the new address once the modem no longer answers at the
-      old one; a host name is left as entered.
+      IP address to the new address once nothing answers at the old one; a
+      host name is left as entered.
   docs-data-update: done
   docs-examples: done
   docs-known-limitations: done
