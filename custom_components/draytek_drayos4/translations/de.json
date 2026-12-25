@@ -204,6 +204,9 @@
       "last_restart": {
         "name": "Letzter Neustart"
       },
+      "resyncs": {
+        "name": "DSL-Resyncs"
+      },
       "power_mode": {
         "name": "Energiesparmodus"
       },

@@ -7,6 +7,14 @@ release note.
 
 ## [Unreleased]
 
+### Added
+- DSL resyncs: a counter that also notices a resync between two polls, and one while Home Assistant was not running.
+
+### Fixed
+- "Last restart" and "DSL connected since" no longer move by a few seconds when Home Assistant restarts or a poll misses the uptime. After the update they may move one last time.
+- LAN port links, uptimes, model and firmware appear on their own when the modem did not deliver them on the first poll. Before, that took a reload.
+- A new modem firmware version shows on the device page without a reload.
+
 ## [0.2.2] - 2026-12-21
 
 ### Added

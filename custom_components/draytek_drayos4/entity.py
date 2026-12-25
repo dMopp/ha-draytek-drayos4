@@ -14,6 +14,28 @@ from .const import DOMAIN
 from .coordinator import VigorCoordinator
 
 
+def device_info(coordinator: VigorCoordinator) -> DeviceInfo:
+    """The modem; values the dashboard did not give are left out, not cleared."""
+    entry = coordinator.config_entry
+    scheme = "https" if entry.data.get(CONF_SSL) else "http"
+    info = DeviceInfo(
+        identifiers={(DOMAIN, entry.entry_id)},
+        manufacturer="DrayTek",
+        name="DrayTek Vigor",
+        configuration_url=f"{scheme}://{entry.data[CONF_HOST]}",
+    )
+    if (system := coordinator.data.system) is None:
+        return info
+    if system.model:
+        info["model"] = system.model
+    if system.firmware:
+        info["sw_version"] = system.firmware
+    if system.mac:
+        # Lets Home Assistant match the modem with e.g. a network integration.
+        info["connections"] = {(CONNECTION_NETWORK_MAC, format_mac(system.mac))}
+    return info
+
+
 class VigorEntity(CoordinatorEntity[VigorCoordinator]):
     _attr_has_entity_name = True
 
@@ -30,20 +52,4 @@ class VigorEntity(CoordinatorEntity[VigorCoordinator]):
         self._attr_translation_key = translation_key or key
         if placeholders:
             self._attr_translation_placeholders = placeholders
-        scheme = "https" if entry.data.get(CONF_SSL) else "http"
-        system = coordinator.data.system
-        # Model and firmware come from the dashboard; the MAC lets Home
-        # Assistant match the modem with e.g. a network integration.
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            manufacturer="DrayTek",
-            name="DrayTek Vigor",
-            model=system.model if system else None,
-            sw_version=system.firmware if system else None,
-            connections=(
-                {(CONNECTION_NETWORK_MAC, format_mac(system.mac))}
-                if system and system.mac
-                else set()
-            ),
-            configuration_url=f"{scheme}://{entry.data[CONF_HOST]}",
-        )
+        self._attr_device_info = device_info(coordinator)

@@ -18,13 +18,15 @@ from homeassistant.const import (
     CONF_VERIFY_SSL,
     Platform,
 )
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from homeassistant.helpers.device_registry import format_mac
 
 from .api import VigorClient
 from .const import DEFAULT_SSL, DOMAIN
-from .coordinator import VigorConfigEntry, VigorCoordinator
+from .coordinator import VigorConfigEntry, VigorCoordinator, history_store
+from .entity import device_info
 from .protocol import SystemStatus
 
 _LOGGER = logging.getLogger(__name__)
@@ -137,10 +139,27 @@ async def async_setup_entry(hass: HomeAssistant, entry: VigorConfigEntry) -> boo
     coordinator = VigorCoordinator(hass, entry, client)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
-    await _async_unique_id_to_mac(hass, entry, modem_mac(coordinator.data.system))
+    mac = modem_mac(coordinator.data.system)
+    await _async_unique_id_to_mac(hass, entry, mac)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    @callback
+    def follow_dashboard() -> None:
+        """Take over a new firmware version, and what the first poll did not get."""
+        nonlocal mac
+        dr.async_get(hass).async_get_or_create(
+            config_entry_id=entry.entry_id, **device_info(coordinator)
+        )
+        if mac is None and (mac := modem_mac(coordinator.data.system)) is not None:
+            entry.async_create_task(hass, _async_unique_id_to_mac(hass, entry, mac))
+
+    entry.async_on_unload(coordinator.async_add_listener(follow_dashboard))
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: VigorConfigEntry) -> bool:
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: VigorConfigEntry) -> None:
+    await history_store(hass, entry.entry_id).async_remove()
