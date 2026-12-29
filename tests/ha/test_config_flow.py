@@ -10,9 +10,11 @@ from homeassistant.config_entries import (
     SOURCE_IGNORE,
     SOURCE_USER,
     ConfigEntryState,
+    ConfigFlowResult,
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers.selector import TextSelector, TextSelectorType
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -50,6 +52,33 @@ async def _unload_after_reload(hass: HomeAssistant, entry: MockConfigEntry) -> N
     await hass.async_block_till_done()
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
+
+
+def _assert_password_masked(result: ConfigFlowResult) -> None:
+    """The form's password is a password field, not plain text."""
+    assert result["type"] is FlowResultType.FORM
+    selector = result["data_schema"].schema["password"]
+    assert isinstance(selector, TextSelector)
+    assert selector.config["type"] == TextSelectorType.PASSWORD
+
+
+async def test_password_fields_are_masked(
+    hass: HomeAssistant, mock_status: AsyncMock
+) -> None:
+    """Every form that asks for the password hides it."""
+    _assert_password_masked(
+        await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": SOURCE_USER}
+        )
+    )
+    _assert_password_masked(
+        await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": SOURCE_DHCP}, data=dhcp()
+        )
+    )
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=MAC, data=ENTRY_DATA)
+    entry.add_to_hass(hass)
+    _assert_password_masked(await entry.start_reauth_flow(hass))
 
 
 # User step

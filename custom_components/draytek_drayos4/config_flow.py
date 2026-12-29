@@ -27,6 +27,11 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import format_mac
+from homeassistant.helpers.selector import (
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from homeassistant.util.network import is_ip_address
 import voluptuous as vol
@@ -50,6 +55,8 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
+_PASSWORD_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
+
 
 def _https_schema(defaults: Mapping[str, Any]) -> dict[vol.Marker, Any]:
     return {
@@ -72,7 +79,7 @@ def _login_schema(defaults: Mapping[str, Any]) -> dict[vol.Marker, Any]:
         vol.Required(
             CONF_USERNAME, default=defaults.get(CONF_USERNAME, DEFAULT_USERNAME)
         ): str,
-        vol.Required(CONF_PASSWORD): str,
+        vol.Required(CONF_PASSWORD): _PASSWORD_SELECTOR,
     }
 
 
@@ -211,7 +218,7 @@ class VigorConfigFlow(ConfigFlow, domain=DOMAIN):
         schema = vol.Schema(
             {
                 vol.Required(CONF_USERNAME, default=entry.data[CONF_USERNAME]): str,
-                vol.Required(CONF_PASSWORD): str,
+                vol.Required(CONF_PASSWORD): _PASSWORD_SELECTOR,
             }
         )
         return self.async_show_form(
