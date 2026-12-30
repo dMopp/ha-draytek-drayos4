@@ -121,6 +121,7 @@ For an extra update in between, call the same action by hand or from any other a
 
 - **Cannot connect:** check the address, and that the modem's management settings allow HTTP or HTTPS from Home Assistant's network.
 - **Login rejected:** after three rejected logins in a row Home Assistant asks for the password again (a notice appears under *Settings → Devices & services*).
+- **The same modem is set up twice:** a notice under *Settings → System → Repairs* names both entries; delete one of them.
 - **Details of an error:** turn on *Enable debug logging* in the ⋮ menu of the integration; the log then says what the modem answered.
 - **Diagnostics:** the integration's diagnostics download contains the last parsed values, with user, password and MAC address redacted. Attach it to an issue.
 

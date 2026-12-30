@@ -8,7 +8,11 @@ from unittest.mock import AsyncMock, patch
 from homeassistant.config_entries import SOURCE_IGNORE, SOURCE_REAUTH, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import (
+    device_registry as dr,
+    entity_registry as er,
+    issue_registry as ir,
+)
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
 import pytest
@@ -391,13 +395,14 @@ async def test_legacy_entry_without_dashboard_keeps_its_host(
     assert legacy_entry.unique_id == HOST
 
 
-async def test_same_modem_twice_keeps_both_entries(
+@pytest.mark.parametrize("removed", ["first", "twin"])
+async def test_same_modem_twice_raises_a_repair_issue(
     hass: HomeAssistant,
     mock_status: AsyncMock,
     config_entry,
-    caplog: pytest.LogCaptureFixture,
+    removed: str,
 ) -> None:
-    """Set up by IP and by host name with 1.0.x: the second one cannot take the MAC."""
+    """Set up by IP and by host name: both stay, until the user deletes either one."""
     config_entry.add_to_hass(hass)
     twin = MockConfigEntry(
         domain=DOMAIN,
@@ -411,7 +416,27 @@ async def test_same_modem_twice_keeps_both_entries(
     assert twin.state is ConfigEntryState.LOADED
     assert config_entry.state is ConfigEntryState.LOADED
     assert (config_entry.unique_id, twin.unique_id) == (MAC, "vigor.lan")
-    assert "Vigor vigor.lan and Vigor 192.168.1.2 are the same modem" in caplog.text
+
+    issues = ir.async_get(hass)
+    issue_id = f"duplicate_modem_{MAC}"
+    issue = issues.async_get_issue(DOMAIN, issue_id)
+    assert issue is not None
+    assert issue.translation_key == "duplicate_modem"
+    assert issue.translation_placeholders == {
+        "entry": "Vigor vigor.lan",
+        "other": f"Vigor {HOST}",
+    }
+
+    # Still the same modem after a reload of either entry.
+    for entry in (twin, config_entry):
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        assert issues.async_get_issue(DOMAIN, issue_id) is not None
+
+    gone = {"first": config_entry, "twin": twin}[removed]
+    await hass.config_entries.async_remove(gone.entry_id)
+    await hass.async_block_till_done()
+    assert issues.async_get_issue(DOMAIN, issue_id) is None
 
 
 @pytest.mark.parametrize(

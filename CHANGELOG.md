@@ -7,6 +7,9 @@ release note.
 
 ## [Unreleased]
 
+### Changed
+- When the same modem is set up twice, Home Assistant now says so under *Settings → System → Repairs*, with the steps to solve it. Before, that was only a line in the log.
+
 ## [0.3.1] - 2026-12-29
 
 ### Fixed

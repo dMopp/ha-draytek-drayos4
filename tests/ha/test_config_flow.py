@@ -506,12 +506,16 @@ async def test_reconfigure_host_entry_switches_to_https(
     await _unload_after_reload(hass, entry)
 
 
-@pytest.mark.parametrize(("unique_id", "expected"), [(MAC, MAC), (HOST, NEW_HOST)])
+@pytest.mark.parametrize(
+    ("unique_id", "host", "expected"),
+    [(MAC, NEW_HOST, MAC), (HOST, NEW_HOST, NEW_HOST), (HOST, HOST, HOST)],
+)
 async def test_reconfigure_without_dashboard(
     hass: HomeAssistant,
     mock_status: AsyncMock,
     dashboard,
     unique_id: str,
+    host: str,
     expected: str,
 ) -> None:
     """No MAC to check: a MAC entry keeps it, an entry keyed by host follows the host."""
@@ -522,11 +526,11 @@ async def test_reconfigure_without_dashboard(
     entry.add_to_hass(hass)
     result = await entry.start_reconfigure_flow(hass)
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"host": NEW_HOST, "ssl": True, "verify_ssl": False}
+        result["flow_id"], {"host": host, "ssl": True, "verify_ssl": False}
     )
     assert result["reason"] == "reconfigure_successful"
     assert entry.unique_id == expected
-    assert entry.data["host"] == NEW_HOST
+    assert entry.data["host"] == host
     await _unload_after_reload(hass, entry)
 
 

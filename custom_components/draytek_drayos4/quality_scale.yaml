@@ -121,10 +121,11 @@ rules:
     comment: The entities use no custom icons, only those of their device classes and domains.
   reconfiguration-flow: done
   repair-issues:
-    status: exempt
+    status: done
     comment: >-
-      No error state needs a repair issue: a rejected login starts the reauth
-      flow, and HTTP or HTTPS is a setting the reconfigure flow changes.
+      Raised when two entries turn out to be the same modem. A rejected login
+      starts the reauth flow instead, and HTTP or HTTPS is a setting the
+      reconfigure flow changes.
   stale-devices:
     status: exempt
     comment: Each config entry is one modem, a single static device.
