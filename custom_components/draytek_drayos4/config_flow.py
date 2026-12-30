@@ -13,7 +13,6 @@ import logging
 from typing import Any
 
 from homeassistant.config_entries import (
-    ConfigEntry,
     ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
@@ -52,6 +51,7 @@ from .const import (
     DEFAULT_VERIFY_SSL,
     DOMAIN,
 )
+from .coordinator import VigorConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -84,7 +84,7 @@ def _login_schema(defaults: Mapping[str, Any]) -> dict[vol.Marker, Any]:
 
 
 async def _async_follows_new_address(
-    hass: HomeAssistant, entry: ConfigEntry, host: str
+    hass: HomeAssistant, entry: VigorConfigEntry, host: str
 ) -> bool:
     """Whether discovery may move the entry to host.
 

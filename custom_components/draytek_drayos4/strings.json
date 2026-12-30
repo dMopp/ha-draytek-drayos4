@@ -282,5 +282,11 @@
     "update_failed": {
       "message": "Cannot read the status of the modem."
     }
+  },
+  "issues": {
+    "duplicate_modem": {
+      "title": "The same modem is set up twice",
+      "description": "\"{entry}\" and \"{other}\" are the same modem. Both log in to it for every poll, but the modem allows only one web session, so they can disturb each other.\n\n1. Go to **Settings** > **Devices & services** > **DrayTek Vigor (DrayOS 4)**.\n2. Decide which entry to keep. Its entities and their history stay as they are.\n3. Delete the other entry in its three-dot menu. Its entities are removed.\n\nThis message goes away once one of the two entries is deleted."
+    }
   }
 }

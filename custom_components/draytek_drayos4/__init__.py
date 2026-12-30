@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-import logging
 import re
 import ssl
 from typing import Any
@@ -19,7 +18,7 @@ from homeassistant.const import (
     Platform,
 )
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import device_registry as dr, issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from homeassistant.helpers.device_registry import format_mac
 
@@ -28,8 +27,6 @@ from .const import DEFAULT_SSL, DOMAIN
 from .coordinator import VigorConfigEntry, VigorCoordinator, history_store
 from .entity import device_info
 from .protocol import SystemStatus
-
-_LOGGER = logging.getLogger(__name__)
 
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.SENSOR]
 MAC = re.compile(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}")
@@ -112,6 +109,10 @@ async def async_remove_ignored(hass: HomeAssistant, unique_id: str) -> None:
         await hass.config_entries.async_remove(other.entry_id)
 
 
+def duplicate_modem_issue_id(mac: str) -> str:
+    return f"duplicate_modem_{mac}"
+
+
 async def _async_unique_id_to_mac(
     hass: HomeAssistant, entry: VigorConfigEntry, mac: str | None
 ) -> None:
@@ -127,9 +128,18 @@ async def _async_unique_id_to_mac(
     if (
         other := hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, mac)
     ) is not None:
-        _LOGGER.warning(
-            "%s and %s are the same modem; delete one of them", entry.title, other.title
+        issue_id = duplicate_modem_issue_id(mac)
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="duplicate_modem",
+            translation_placeholders={"entry": entry.title, "other": other.title},
         )
+        # Deleting or disabling this entry solves it; a reload checks again.
+        entry.async_on_unload(lambda: ir.async_delete_issue(hass, DOMAIN, issue_id))
         return
     hass.config_entries.async_update_entry(entry, unique_id=mac)
 
@@ -163,3 +173,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: VigorConfigEntry) -> bo
 
 async def async_remove_entry(hass: HomeAssistant, entry: VigorConfigEntry) -> None:
     await history_store(hass, entry.entry_id).async_remove()
+    if entry.unique_id is not None and is_mac(entry.unique_id):
+        # The other entry of the same modem is the only one now.
+        ir.async_delete_issue(hass, DOMAIN, duplicate_modem_issue_id(entry.unique_id))

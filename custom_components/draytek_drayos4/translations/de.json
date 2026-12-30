@@ -282,5 +282,11 @@
     "update_failed": {
       "message": "Der Status des Modems ist nicht lesbar."
     }
+  },
+  "issues": {
+    "duplicate_modem": {
+      "title": "Dasselbe Modem ist doppelt eingerichtet",
+      "description": "„{entry}“ und „{other}“ sind dasselbe Modem. Beide melden sich bei jeder Abfrage an, das Modem erlaubt aber nur eine Web-Sitzung. Sie können sich also gegenseitig stören.\n\n1. Öffne **Einstellungen** > **Geräte & Dienste** > **DrayTek Vigor (DrayOS 4)**.\n2. Entscheide, welcher Eintrag bleiben soll. Seine Entitäten und deren Verlauf bleiben erhalten.\n3. Lösche den anderen Eintrag über sein Drei-Punkte-Menü. Seine Entitäten werden entfernt.\n\nDieser Hinweis verschwindet, sobald einer der beiden Einträge gelöscht ist."
+    }
   }
 }
