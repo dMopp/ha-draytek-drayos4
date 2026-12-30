@@ -6,6 +6,7 @@
 [![Release](https://img.shields.io/github/v/release/dMopp/ha-draytek-drayos4)](https://github.com/dMopp/ha-draytek-drayos4/releases)
 [![Validate](https://github.com/dMopp/ha-draytek-drayos4/actions/workflows/validate.yaml/badge.svg)](https://github.com/dMopp/ha-draytek-drayos4/actions/workflows/validate.yaml)
 [![Tests](https://github.com/dMopp/ha-draytek-drayos4/actions/workflows/test.yaml/badge.svg)](https://github.com/dMopp/ha-draytek-drayos4/actions/workflows/test.yaml)
+[![Quality Scale: Gold (self-assessed)](https://img.shields.io/badge/Quality%20Scale-Gold%20%28self--assessed%29-D4AF37)](custom_components/draytek_drayos4/quality_scale.yaml)
 
 Unofficial Home Assistant integration for **DrayTek Vigor DSL modems with DrayOS firmware 4.x**, tested on a **Vigor 165**. It shows the DSL line in Home Assistant: sync, rates, SNR margin, attenuation, error counters and every other value of the modem's DSL status page, plus uptimes and LAN port links, and a button to reboot the modem.
 
